@@ -1,25 +1,53 @@
 {
   "name": "@oxog/hyperlog",
-  "version": "1.0.0",
-  "description": "Ultra-fast, zero-dependency Node.js logger with advanced features",
-  "keywords": ["logger", "logging", "log", "fast", "performance", "zero-dependency"],
+  "version": "1.1.0",
+  "description": "Fast, zero-dependency Node.js logger: JSON/pretty/logfmt output, file rotation, HTTP and syslog transports, redaction, Express & Fastify middleware",
+  "keywords": [
+    "logger",
+    "logging",
+    "log",
+    "fast",
+    "performance",
+    "zero-dependency"
+  ],
+  "license": "MIT",
+  "author": "Ersin Koç",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ersinkoc/HyperLog.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ersinkoc/HyperLog/issues"
+  },
+  "homepage": "https://github.com/ersinkoc/HyperLog#readme",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "bin": {
     "hyperlog": "./dist/cli/index.js"
   },
-  "preferGlobal": false,
-  "scripts": {
-    "build": "tsc",
-    "test": "jest --coverage",
-    "bench": "node benchmarks/index.js",
-    "lint": "eslint src/**/*.ts",
-    "prepublishOnly": "npm run build && npm test"
-  },
-  "author": "Ersin Koç",
-  "license": "MIT",
+  "files": [
+    "dist"
+  ],
   "engines": {
-    "node": ">=14.0.0"
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint src tests --ext .ts --max-warnings=0",
+    "test": "jest",
+    "test:coverage": "jest --coverage",
+    "test:package": "node scripts/check-package.mjs",
+    "bench": "npm run build && node --expose-gc benchmarks/index.js",
+    "check": "npm run lint && npm run typecheck && npm run test:coverage",
+    "prepublishOnly": "npm run check && npm run build && npm run test:package"
   },
   "devDependencies": {
     "@types/jest": "^29.5.12",
@@ -27,21 +55,9 @@
     "@typescript-eslint/eslint-plugin": "^7.0.2",
     "@typescript-eslint/parser": "^7.0.2",
     "eslint": "^8.57.0",
+    "fastify": "^4.29.1",
     "jest": "^29.7.0",
     "ts-jest": "^29.1.2",
     "typescript": "^5.3.3"
-  },
-  "files": [
-    "dist",
-    "README.md",
-    "LICENSE"
-  ],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/ersinkoc/hyperlog.git"
-  },
-  "bugs": {
-    "url": "https://github.com/ersinkoc/hyperlog/issues"
-  },
-  "homepage": "https://github.com/ersinkoc/hyperlog#readme"
+  }
 }

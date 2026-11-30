@@ -1,18 +1,63 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { hostname } from 'os';
 import { LogLevel, LogEntry, LoggerOptions, Transport, Timer } from './types';
-import { shouldLog, isValidLevel } from './levels';
+import { shouldLog, assertValidLevel } from './levels';
+import { Redactor } from './redactor';
 import { ConsoleTransport } from '../transports/console';
-import { SafeStringify } from '../utils/safe-stringify';
 import { ErrorSerializer } from '../utils/error-serializer';
-import { Sampler } from '../utils/sampler';
+import { Sampler, AdaptiveSampler } from '../utils/sampler';
 import { RateLimiter } from '../utils/rate-limiter';
-import { MetricsAggregator } from '../utils/metrics-aggregator';
+import { MetricsAggregator, MetricsSnapshot } from '../utils/metrics-aggregator';
+
+/**
+ * State shared by a logger and all of its child loggers: one transport list, one
+ * async context, one sampler / rate limiter / metrics aggregator.
+ */
+interface SharedState {
+  transports: Transport[];
+  contextStorage: AsyncLocalStorage<Record<string, any>>;
+  sampler?: Sampler;
+  rateLimiter?: RateLimiter;
+  metricsAggregator?: MetricsAggregator;
+  metricsInterval?: NodeJS.Timeout;
+  redactor?: Redactor;
+}
+
+type ResolvedOptions = Required<Omit<LoggerOptions, 'transports'>>;
+
+function copyFields(target: Record<string, any>, source: Record<string, any>): void {
+  let keys: string[];
+  try {
+    keys = Object.keys(source);
+  } catch {
+    return;
+  }
+  for (const key of keys) {
+    let value: any;
+    try {
+      value = source[key];
+    } catch (err) {
+      value = '[Getter threw: ' + (err instanceof Error ? err.message : String(err)) + ']';
+    }
+    if (key === '__proto__') {
+      // Plain assignment would replace the entry's prototype and drop the field.
+      Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+    } else {
+      target[key] = value;
+    }
+  }
+}
+
+const errorSerializer = new ErrorSerializer();
+
+// Handed from child() to the constructor (synchronously) so that the public
+// constructor signature stays `new Logger(options)`.
+let sharedForChild: SharedState | undefined;
 
 /**
  * High-performance logger with support for child loggers, context propagation,
  * and multiple transports.
- * 
+ *
  * @example
  * ```typescript
  * const logger = new Logger({ level: 'info', pretty: true });
@@ -20,27 +65,29 @@ import { MetricsAggregator } from '../utils/metrics-aggregator';
  * ```
  */
 export class Logger {
-  private options: Required<LoggerOptions>;
-  private transports: Transport[];
-  private contextStorage: AsyncLocalStorage<Record<string, any>>;
-  private safeStringify: SafeStringify;
-  private errorSerializer: ErrorSerializer;
+  private options: ResolvedOptions;
+  private shared: SharedState;
   private _hostname: string;
   private _pid: number;
-  private sampler?: Sampler;
-  private rateLimiter?: RateLimiter;
-  private metricsAggregator?: MetricsAggregator;
-  private metricsInterval?: NodeJS.Timeout;
 
+  /**
+   * @param options - Logger configuration. Throws if `level` (or a transport's
+   *   `level`) is not one of trace, debug, info, warn, error, fatal.
+   */
   constructor(options: LoggerOptions = {}) {
+    const inherited = sharedForChild;
+    sharedForChild = undefined;
+    const level = options.level ?? 'info';
+    assertValidLevel(level);
+    const pretty = options.pretty ?? process.env.NODE_ENV === 'development';
+
     this.options = {
-      level: options.level || 'info',
+      level,
       name: options.name || '',
-      pretty: options.pretty ?? process.env.NODE_ENV === 'development',
+      pretty,
       timestamp: options.timestamp ?? true,
       hostname: options.hostname ?? false,
       pid: options.pid ?? false,
-      transports: options.transports || [new ConsoleTransport({ pretty: options.pretty })],
       context: options.context || {},
       redact: options.redact || [],
       filter: options.filter || (() => true),
@@ -48,41 +95,54 @@ export class Logger {
       rateLimit: options.rateLimit || { enabled: false, maxPerSecond: 10000 },
       metrics: options.metrics || { enabled: false, interval: 60000 }
     };
-
-    this.transports = this.options.transports;
-    this.contextStorage = new AsyncLocalStorage();
-    this.safeStringify = new SafeStringify();
-    this.errorSerializer = new ErrorSerializer();
     this._hostname = hostname();
     this._pid = process.pid;
 
-    // Initialize sampling
-    if (this.options.sampling.enabled) {
-      this.sampler = new Sampler({ 
-        rate: this.options.sampling.rate
-      });
+    if (inherited) {
+      this.shared = inherited;
+      return;
     }
 
-    // Initialize rate limiting
+    const transports = options.transports || [new ConsoleTransport({ pretty })];
+    transports.forEach(t => this.validateTransport(t));
+
+    this.shared = {
+      transports,
+      contextStorage: new AsyncLocalStorage()
+    };
+
+    if (this.options.redact.length > 0) {
+      this.shared.redactor = new Redactor(this.options.redact);
+    }
+
+    const sampling = this.options.sampling;
+    if (sampling.enabled) {
+      this.shared.sampler = sampling.adaptive
+        ? new AdaptiveSampler({ rate: sampling.rate, targetRate: sampling.targetPerSecond })
+        : new Sampler({ rate: sampling.rate });
+    }
+
     if (this.options.rateLimit.enabled) {
-      this.rateLimiter = new RateLimiter({
+      this.shared.rateLimiter = new RateLimiter({
         maxPerSecond: this.options.rateLimit.maxPerSecond,
         maxBurst: this.options.rateLimit.maxBurst
       });
     }
 
-    // Initialize metrics
-    if (this.options.metrics.enabled) {
-      this.metricsAggregator = new MetricsAggregator();
-      this.metricsInterval = setInterval(() => {
-        // Metrics are collected but not logged automatically
-        // Use getMetrics() to retrieve them when needed
-        this.metricsAggregator!.getSnapshot();
-      }, this.options.metrics.interval);
-      
-      // Ensure timer doesn't keep process alive in tests
-      if (this.metricsInterval.unref) {
-        this.metricsInterval.unref();
+    const metrics = this.options.metrics;
+    if (metrics.enabled) {
+      const aggregator = new MetricsAggregator();
+      this.shared.metricsAggregator = aggregator;
+      const onReport = metrics.onReport;
+      if (onReport) {
+        this.shared.metricsInterval = setInterval(() => {
+          try {
+            onReport(aggregator.getSnapshot());
+          } catch (err) {
+            console.error('hyperlog: metrics onReport callback threw:', err);
+          }
+        }, metrics.interval ?? 60000);
+        this.shared.metricsInterval.unref();
       }
     }
   }
@@ -111,49 +171,46 @@ export class Logger {
     this.log('fatal', obj, msg);
   }
 
+  /** Returns true when a message at `level` would pass this logger's level filter. */
+  isLevelEnabled(level: LogLevel): boolean {
+    return shouldLog(level, this.options.level);
+  }
+
   private log(level: LogLevel, obj: any, msg?: string): void {
     if (!shouldLog(level, this.options.level)) {
       return;
     }
 
+    const shared = this.shared;
+
     // Check sampling
-    if (this.sampler && !this.sampler.shouldSample()) {
-      if (this.metricsAggregator) {
-        this.metricsAggregator.recordDropped();
-      }
+    if (shared.sampler && !shared.sampler.shouldSample()) {
+      shared.metricsAggregator?.recordDropped();
       return;
     }
 
     // Check rate limiting
-    if (this.rateLimiter && !this.rateLimiter.tryAcquire()) {
-      if (this.metricsAggregator) {
-        this.metricsAggregator.recordDropped();
-      }
+    if (shared.rateLimiter && !shared.rateLimiter.tryAcquire()) {
+      shared.metricsAggregator?.recordDropped();
       return;
     }
 
     const entry = this.createLogEntry(level, obj, msg);
-    
+
     if (!this.options.filter(entry)) {
       return;
     }
 
-    // Record metrics
-    if (this.metricsAggregator) {
-      this.metricsAggregator.recordLog(entry);
-    }
+    shared.metricsAggregator?.recordLog(entry);
 
     this.write(entry);
   }
 
   private createLogEntry(level: LogLevel, obj: any, msg?: string): LogEntry {
-    const entry: LogEntry = {
-      level,
-      time: Date.now()
-    };
-
-    if (this.options.timestamp) {
-      entry.time = Date.now();
+    let entry: LogEntry = { level };
+    const time = this.options.timestamp ? Date.now() : undefined;
+    if (time !== undefined) {
+      entry.time = time;
     }
 
     if (this.options.hostname) {
@@ -168,54 +225,45 @@ export class Logger {
       entry.name = this.options.name;
     }
 
-    const context = this.contextStorage.getStore();
+    const context = this.shared.contextStorage.getStore();
     if (context) {
-      Object.assign(entry, context);
+      copyFields(entry, context);
     }
 
-    if (this.options.context) {
-      Object.assign(entry, this.options.context);
-    }
+    copyFields(entry, this.options.context);
 
     if (typeof obj === 'string' && msg === undefined) {
       entry.msg = obj;
     } else if (obj instanceof Error) {
-      entry.err = this.errorSerializer.serialize(obj);
-      if (msg) entry.msg = msg;
+      entry.err = obj;
+      if (msg !== undefined) entry.msg = msg;
     } else if (typeof obj === 'object' && obj !== null) {
-      Object.assign(entry, obj);
-      if (msg) entry.msg = msg;
+      copyFields(entry, obj);
+      if (msg !== undefined) entry.msg = msg;
     } else {
-      entry.msg = String(obj);
-      if (msg) entry.msg = msg;
+      entry.msg = msg !== undefined ? msg : String(obj);
     }
 
-    this.redactSensitive(entry);
+    // Core fields cannot be overwritten by user data: a user field named `level`
+    // would otherwise make transports drop the entry.
+    entry.level = level;
+    if (time !== undefined) {
+      entry.time = time;
+    }
+
+    if (entry.err instanceof Error) {
+      entry.err = errorSerializer.serialize(entry.err);
+    }
+
+    if (this.shared.redactor) {
+      entry = this.shared.redactor.redact(entry);
+    }
 
     return entry;
   }
 
-  private redactSensitive(entry: LogEntry): void {
-    if (this.options.redact.length === 0) return;
-
-    const redact = (obj: any): any => {
-      if (typeof obj !== 'object' || obj === null) return obj;
-
-      for (const key in obj) {
-        if (this.options.redact.includes(key)) {
-          obj[key] = '[REDACTED]';
-        } else if (typeof obj[key] === 'object') {
-          obj[key] = redact(obj[key]);
-        }
-      }
-      return obj;
-    };
-
-    redact(entry);
-  }
-
   private write(entry: LogEntry): void {
-    for (const transport of this.transports) {
+    for (const transport of this.shared.transports) {
       if (shouldLog(entry.level, transport.level || this.options.level)) {
         try {
           const result = transport.write(entry);
@@ -231,17 +279,32 @@ export class Logger {
     }
   }
 
+  private validateTransport(transport: Transport): void {
+    if (transport.level !== undefined) {
+      assertValidLevel(transport.level, `level for ${transport.type || 'transport'}`);
+    }
+  }
+
+  /**
+   * Creates a child logger whose entries include `context`. The child shares the
+   * parent's transports, async context (`withContext`), sampler, rate limiter and
+   * metrics; its level starts at the parent's level and can be changed independently.
+   */
   child(context: Record<string, any>): Logger {
-    const childOptions = {
+    const childOptions: LoggerOptions = {
       ...this.options,
-      context: { ...this.options.context, ...context },
-      transports: this.transports
+      context: { ...this.options.context, ...context }
     };
-    return new Logger(childOptions);
+    sharedForChild = this.shared;
+    try {
+      return new Logger(childOptions);
+    } finally {
+      sharedForChild = undefined;
+    }
   }
 
   withContext<T>(context: Record<string, any>, fn: () => T): T {
-    return this.contextStorage.run(context, fn);
+    return this.shared.contextStorage.run(context, fn);
   }
 
   startTimer(): Timer {
@@ -256,38 +319,71 @@ export class Logger {
   }
 
   setLevel(level: LogLevel): void {
-    if (!isValidLevel(level)) {
-      throw new Error(`Invalid log level: ${level}`);
-    }
+    assertValidLevel(level);
     this.options.level = level;
   }
 
+  getLevel(): LogLevel {
+    return this.options.level;
+  }
+
   addTransport(transport: Transport): void {
-    this.transports.push(transport);
+    this.validateTransport(transport);
+    this.shared.transports.push(transport);
   }
 
   removeTransport(transport: Transport): void {
-    const index = this.transports.indexOf(transport);
+    const index = this.shared.transports.indexOf(transport);
     if (index !== -1) {
-      this.transports.splice(index, 1);
+      this.shared.transports.splice(index, 1);
     }
   }
 
-  async close(): Promise<void> {
-    if (this.metricsInterval) {
-      clearInterval(this.metricsInterval);
+  /** Waits until every transport has written out what it has buffered. */
+  async flush(): Promise<void> {
+    await Promise.all(this.shared.transports.map(t => (t.flush ? t.flush() : undefined)));
+  }
+
+  /**
+   * Synchronously writes out buffered data of transports that support it (the file
+   * transport). Useful in signal handlers right before `process.exit()`.
+   */
+  flushSync(): void {
+    for (const transport of this.shared.transports) {
+      if (transport.flushSync) {
+        try {
+          transport.flushSync();
+        } catch (err) {
+          console.error('Transport flush error:', err);
+        }
+      }
     }
-    
+  }
+
+  /**
+   * Flushes and closes every transport (shared with child loggers) and stops the
+   * metrics timer.
+   */
+  async close(): Promise<void> {
+    if (this.shared.metricsInterval) {
+      clearInterval(this.shared.metricsInterval);
+      this.shared.metricsInterval = undefined;
+    }
+
     await Promise.all(
-      this.transports.map(transport => 
+      this.shared.transports.map(transport =>
         transport.close ? transport.close() : Promise.resolve()
       )
     );
   }
 
-  getMetrics?(): any {
-    if (this.metricsAggregator) {
-      return this.metricsAggregator.getSnapshot();
+  /**
+   * Returns the metrics collected since the previous snapshot (each call resets the
+   * counters), or `null` when metrics are not enabled.
+   */
+  getMetrics(): MetricsSnapshot | null {
+    if (this.shared.metricsAggregator) {
+      return this.shared.metricsAggregator.getSnapshot();
     }
     return null;
   }

@@ -18,8 +18,15 @@ export const LOG_LEVEL_NAMES: Record<number, LogLevel> = {
   60: 'fatal'
 };
 
-export function isValidLevel(level: string): level is LogLevel {
-  return level in LOG_LEVELS;
+export function isValidLevel(level: unknown): level is LogLevel {
+  return typeof level === 'string' && Object.prototype.hasOwnProperty.call(LOG_LEVELS, level);
+}
+
+/** Throws a descriptive error unless `level` is one of the six log level names. */
+export function assertValidLevel(level: unknown, what = 'log level'): asserts level is LogLevel {
+  if (!isValidLevel(level)) {
+    throw new Error(`Invalid ${what}: ${String(level)} (expected one of ${Object.keys(LOG_LEVELS).join(', ')})`);
+  }
 }
 
 export function getLevelValue(level: LogLevel): number {

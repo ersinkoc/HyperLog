@@ -28,6 +28,11 @@ export interface MetricsSnapshot {
   };
 }
 
+/** Duration samples kept between snapshots (the most recent ones). */
+const MAX_DURATION_SAMPLES = 10000;
+/** Distinct error messages tracked between snapshots. */
+const MAX_ERROR_KEYS = 1000;
+
 export class MetricsAggregator {
   private startTime: number;
   private counts: Record<LogLevel, number> = {
@@ -43,7 +48,12 @@ export class MetricsAggregator {
   private droppedCount: number = 0;
   private durations: number[] = [];
   private errorMessages: Map<string, { count: number; lastSeen: number }> = new Map();
+  private durationsSum: number = 0;
+  private durationsCount: number = 0;
+  private durationsNext: number = 0;
+  private durationsMax: number = -Infinity;
   private throughputWindow: number[] = [];
+  private throughputHead: number = 0;
   private maxThroughput: number = 0;
 
   constructor() {
@@ -63,27 +73,44 @@ export class MetricsAggregator {
         if (existing) {
           existing.count++;
           existing.lastSeen = Date.now();
-        } else {
+        } else if (this.errorMessages.size < MAX_ERROR_KEYS) {
           this.errorMessages.set(errorKey, { count: 1, lastSeen: Date.now() });
         }
       }
     }
 
-    if (entry.duration !== undefined) {
-      this.durations.push(entry.duration);
+    if (typeof entry.duration === 'number' && Number.isFinite(entry.duration)) {
+      this.durationsSum += entry.duration;
+      this.durationsCount++;
+      if (entry.duration > this.durationsMax) this.durationsMax = entry.duration;
+      if (this.durations.length < MAX_DURATION_SAMPLES) {
+        this.durations.push(entry.duration);
+      } else {
+        this.durations[this.durationsNext] = entry.duration;
+        this.durationsNext = (this.durationsNext + 1) % MAX_DURATION_SAMPLES;
+      }
     }
 
-    // Track throughput
+    // Track throughput over a sliding 1 second window (amortised O(1) per log)
     const now = Date.now();
     this.throughputWindow.push(now);
-    
-    // Clean old entries (keep 1 second window)
-    const cutoff = now - 1000;
-    this.throughputWindow = this.throughputWindow.filter(t => t > cutoff);
-    
-    if (this.throughputWindow.length > this.maxThroughput) {
-      this.maxThroughput = this.throughputWindow.length;
+    const current = this.currentThroughput(now);
+    if (current > this.maxThroughput) {
+      this.maxThroughput = current;
     }
+  }
+
+  private currentThroughput(now: number): number {
+    const cutoff = now - 1000;
+    const window = this.throughputWindow;
+    while (this.throughputHead < window.length && window[this.throughputHead] <= cutoff) {
+      this.throughputHead++;
+    }
+    if (this.throughputHead > 1024 && this.throughputHead * 2 > window.length) {
+      this.throughputWindow = window.slice(this.throughputHead);
+      this.throughputHead = 0;
+    }
+    return this.throughputWindow.length - this.throughputHead;
   }
 
   recordDropped(): void {
@@ -99,11 +126,11 @@ export class MetricsAggregator {
     const performance: MetricsSnapshot['performance'] = {};
     
     if (sortedDurations.length > 0) {
-      performance.avgDuration = sortedDurations.reduce((a, b) => a + b, 0) / sortedDurations.length;
+      performance.avgDuration = this.durationsSum / this.durationsCount;
       performance.p50Duration = this.percentile(sortedDurations, 0.5);
       performance.p95Duration = this.percentile(sortedDurations, 0.95);
       performance.p99Duration = this.percentile(sortedDurations, 0.99);
-      performance.maxDuration = sortedDurations[sortedDurations.length - 1];
+      performance.maxDuration = this.durationsMax;
     }
 
     // Get top errors
@@ -127,7 +154,7 @@ export class MetricsAggregator {
       performance,
       topErrors,
       throughput: {
-        current: this.throughputWindow.length,
+        current: this.currentThroughput(now),
         avg: Math.round(avgThroughput),
         max: this.maxThroughput
       }
@@ -153,8 +180,13 @@ export class MetricsAggregator {
     this.errorCount = 0;
     this.droppedCount = 0;
     this.durations = [];
+    this.durationsSum = 0;
+    this.durationsCount = 0;
+    this.durationsNext = 0;
+    this.durationsMax = -Infinity;
     this.errorMessages.clear();
     this.throughputWindow = [];
+    this.throughputHead = 0;
     this.maxThroughput = 0;
   }
 
@@ -166,8 +198,8 @@ export class MetricsAggregator {
   // Export metrics in Prometheus format
   toPrometheus(prefix: string = 'hyperlog'): string {
     // Save durations before getSnapshot resets them
-    const durationsSum = this.durations.reduce((a, b) => a + b, 0);
-    const durationsCount = this.durations.length;
+    const durationsSum = this.durationsSum;
+    const durationsCount = this.durationsCount;
     
     const snapshot = this.getSnapshot();
     const lines: string[] = [];

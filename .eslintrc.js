@@ -1,9 +1,15 @@
 module.exports = {
+  root: true,
   parser: '@typescript-eslint/parser',
   parserOptions: {
-    ecmaVersion: 2020,
+    ecmaVersion: 2022,
     sourceType: 'module',
-    project: './tsconfig.json'
+    project: './tsconfig.test.json',
+    tsconfigRootDir: __dirname
+  },
+  env: {
+    node: true,
+    es2022: true
   },
   plugins: ['@typescript-eslint'],
   extends: [
@@ -15,5 +21,11 @@ module.exports = {
     '@typescript-eslint/explicit-module-boundary-types': 'off',
     '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     'no-console': 'off'
-  }
+  },
+  overrides: [
+    {
+      files: ['tests/**/*.ts'],
+      env: { jest: true }
+    }
+  ]
 };

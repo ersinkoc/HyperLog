@@ -6,7 +6,7 @@ import { FastJSON } from '../src/utils/fast-json';
 import { AsyncWriteQueue } from '../src/utils/async-write-queue';
 import { MetricsAggregator } from '../src/utils/metrics-aggregator';
 import { RateLimiter, SlidingWindowRateLimiter } from '../src/utils/rate-limiter';
-import { Sampler } from '../src/utils/sampler';
+import { Sampler, AdaptiveSampler } from '../src/utils/sampler';
 
 describe('Utils', () => {
   describe('SafeStringify', () => {
@@ -279,21 +279,21 @@ describe('Utils', () => {
       
       const result = smallBuffer.write(data);
       expect(result).toBe(true);
-      // When buffer is exactly full, it overwrites and readPos=writePos, so usedSpace is 0
-      expect(smallBuffer.getUsedSpace()).toBe(0);
-      expect(smallBuffer.getFreeSpace()).toBe(10);
+      // The buffer is now exactly full
+      expect(smallBuffer.getUsedSpace()).toBe(10);
+      expect(smallBuffer.getFreeSpace()).toBe(0);
     });
 
     it('should handle read exactly at buffer size', () => {
       const smallBuffer = new RingBuffer(10);
       smallBuffer.write(Buffer.from('A'.repeat(10)));
       
-      // After writing exactly buffer size, usedSpace is 0 due to overwrite
-      expect(smallBuffer.getUsedSpace()).toBe(0);
-      
-      // So reading should return null since no data is available
+      expect(smallBuffer.getUsedSpace()).toBe(10);
+
+      // Regression: 1.0.0 returned nothing for a full buffer of 'A' bytes
       const data = smallBuffer.read(10);
-      expect(data).toBeNull();
+      expect(data!.toString()).toBe('AAAAAAAAAA');
+      expect(smallBuffer.getUsedSpace()).toBe(0);
     });
 
     it('should return null when reading more than available', () => {
@@ -384,8 +384,9 @@ describe('Utils', () => {
       
       // Test filled state (line 137)
       small.write(Buffer.from('X'.repeat(10)));
-      small.write(Buffer.from('Y')); // Trigger overwrite, filled=true, readPos=writePos=1
-      expect(small.getUsedSpace()).toBe(1); // Only the 'Y' is available
+      small.write(Buffer.from('Y')); // Overwrites the oldest byte; the buffer stays full
+      expect(small.getUsedSpace()).toBe(10);
+      expect(small.readAll().toString()).toBe('XXXXXXXXXY');
     });
 
     it('should handle wraparound with peek', () => {
@@ -767,7 +768,7 @@ describe('Utils', () => {
 
     it('should stringify basic types', () => {
       expect(fastJSON.stringify(null)).toBe('null');
-      expect(fastJSON.stringify(undefined)).toBe('undefined');
+      expect(fastJSON.stringify(undefined)).toBe('null'); // always valid JSON
       expect(fastJSON.stringify(true)).toBe('true');
       expect(fastJSON.stringify(false)).toBe('false');
       expect(fastJSON.stringify(123)).toBe('123');
@@ -1289,26 +1290,22 @@ describe('Utils', () => {
 
   describe('AdaptiveSampler', () => {
     // AdaptiveSampler extends Sampler, so let's test it if it exists
-    it('should handle adaptive sampling if available', () => {
-      try {
-        // Try to import AdaptiveSampler
-        const { AdaptiveSampler } = require('../src/utils/sampler');
-        
-        const adaptiveSampler = new AdaptiveSampler({
-          rate: 0.5,
-          windowSize: 100,
-          targetRate: 10,
-          minRate: 0.1,
-          maxRate: 0.9
-        });
+    // Previously wrapped in try/catch, which hid a failing assertion.
+    it('should handle adaptive sampling', () => {
+      const adaptiveSampler = new AdaptiveSampler({
+        rate: 0.5,
+        windowSize: 100,
+        targetRate: 10,
+        minRate: 0.1,
+        maxRate: 0.9
+      });
 
-        // Test basic functionality
-        expect(typeof adaptiveSampler.shouldSample()).toBe('boolean');
-        expect(adaptiveSampler.getRate()).toBe(0.5);
-      } catch (err) {
-        // AdaptiveSampler might not be exported, skip test
-        expect(true).toBe(true);
-      }
+      expect(typeof adaptiveSampler.shouldSample()).toBe('boolean');
+      // Low throughput raises the rate by 10% per call, capped at maxRate
+      expect(adaptiveSampler.getRate()).toBeCloseTo(0.55);
+      for (let i = 0; i < 50; i++) adaptiveSampler.shouldSample();
+      expect(adaptiveSampler.getRate()).toBeLessThanOrEqual(0.9);
+      expect(adaptiveSampler.getRate()).toBeGreaterThanOrEqual(0.1);
     });
   });
 
@@ -1365,11 +1362,12 @@ describe('Utils', () => {
     it('should drain properly', async () => {
       queue.enqueue({ data: 'test', size: 5 });
       
-      const processPromise = queue.process(async (item) => {
+      const processPromise = queue.process(async () => {
         await new Promise(resolve => setTimeout(resolve, 10));
       });
       
       await queue.drain();
+      await processPromise;
       expect(queue.size()).toBe(0);
     });
   });

@@ -1,4 +1,5 @@
 import { Logger } from '../core/logger';
+import { sanitizeBody } from './sanitize-body';
 import { FastifyRequest, FastifyReply, FastifyInstance } from '../types/fastify';
 
 export interface FastifyLoggerOptions {
@@ -24,7 +25,7 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
     throw new Error('Logger instance required');
   }
 
-  return async function(fastify: FastifyInstance) {
+  const plugin = async function hyperlogFastify(fastify: FastifyInstance) {
     // Add request ID generation
     fastify.addHook('onRequest', async (request, reply) => {
       const requestId = (request.headers['x-request-id'] as string) || 
@@ -123,37 +124,24 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
 
     // Error handling
     fastify.addHook('onError', async (request, reply, error) => {
-      const requestLogger = (request as any).log || logger;
+      // Fastify always sets request.log to its own logger, so use the one stored by
+      // the preHandler hook (absent when the error happened before it ran).
+      const requestLogger = (reply as any).logger || logger;
       requestLogger.error({ 
         err: error,
         statusCode: reply.statusCode 
       }, 'Request error');
     });
   };
+
+  // Equivalent of wrapping with `fastify-plugin`: without this, Fastify encapsulates
+  // the hooks inside the plugin's own context and routes registered on the
+  // application are never logged.
+  (plugin as any)[Symbol.for('skip-override')] = true;
+  (plugin as any)[Symbol.for('fastify.display-name')] = '@oxog/hyperlog';
+  return plugin;
 }
 
 function generateRequestId(): string {
-  return `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-}
-
-function sanitizeBody(body: any): any {
-  if (!body || typeof body !== 'object') {
-    return body;
-  }
-
-  const sanitized = { ...body };
-  const sensitiveFields = ['password', 'token', 'secret', 'authorization', 'api_key', 'apikey'];
-
-  const sanitizeObject = (obj: any) => {
-    for (const key in obj) {
-      if (sensitiveFields.some(field => key.toLowerCase().includes(field.toLowerCase()))) {
-        obj[key] = '[REDACTED]';
-      } else if (typeof obj[key] === 'object' && obj[key] !== null) {
-        sanitizeObject(obj[key]);
-      }
-    }
-  };
-
-  sanitizeObject(sanitized);
-  return sanitized;
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 }

@@ -6,6 +6,8 @@ export interface QueueItem {
 export interface AsyncWriteQueueOptions {
   highWaterMark?: number;
   concurrency?: number;
+  /** Receives errors thrown by the `process()` handler. Default: console.error. */
+  onError?: (err: unknown) => void;
 }
 
 export class AsyncWriteQueue {
@@ -15,10 +17,12 @@ export class AsyncWriteQueue {
   private concurrency: number;
   private activeCount: number = 0;
   private drainCallbacks: (() => void)[] = [];
+  private onError: (err: unknown) => void;
 
   constructor(options: AsyncWriteQueueOptions = {}) {
     this.highWaterMark = options.highWaterMark || 1000;
     this.concurrency = options.concurrency || 1;
+    this.onError = options.onError || (err => console.error('Queue processing error:', err));
   }
 
   enqueue(item: QueueItem): boolean {
@@ -26,30 +30,41 @@ export class AsyncWriteQueue {
     return this.queue.length < this.highWaterMark;
   }
 
+  /**
+   * Processes queued items with `handler` (at most `concurrency` at a time) until the
+   * queue is empty, including items enqueued while processing. Resolves when the
+   * queue has drained. Handler errors are reported to `onError` (default:
+   * console.error) and do not stop processing.
+   */
   async process(handler: (item: QueueItem) => Promise<void>): Promise<void> {
-    if (this.processing) return;
-    this.processing = true;
+    if (!this.processing) {
+      this.processing = true;
+      this.pump(handler);
+    }
+    await this.drain();
+  }
 
-    const promises: Promise<void>[] = [];
-    
+  private pump(handler: (item: QueueItem) => Promise<void>): void {
     while (this.queue.length > 0 && this.activeCount < this.concurrency) {
-      const item = this.queue.shift();
-      if (!item) break;
-
+      const item = this.queue.shift()!;
       this.activeCount++;
-      const promise = handler(item)
-        .catch(err => console.error('Queue processing error:', err))
+      Promise.resolve()
+        .then(() => handler(item))
+        .catch(err => this.onError(err))
         .finally(() => {
           this.activeCount--;
-          if (this.queue.length === 0 && this.activeCount === 0) {
+          if (this.queue.length > 0) {
+            this.pump(handler);
+          } else if (this.activeCount === 0) {
+            this.processing = false;
             this.notifyDrain();
           }
         });
-      promises.push(promise);
     }
-
-    this.processing = false;
-    await Promise.all(promises);
+    if (this.queue.length === 0 && this.activeCount === 0) {
+      this.processing = false;
+      this.notifyDrain();
+    }
   }
 
   async drain(): Promise<void> {
@@ -74,5 +89,9 @@ export class AsyncWriteQueue {
 
   clear(): void {
     this.queue = [];
+    if (this.activeCount === 0) {
+      this.processing = false;
+      this.notifyDrain();
+    }
   }
 }

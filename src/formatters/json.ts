@@ -1,11 +1,13 @@
 import { Formatter, LogEntry } from '../core/types';
-import { SafeStringify } from '../utils/safe-stringify';
+import { SafeStringify, SafeStringifyOptions } from '../utils/safe-stringify';
+
+export type JSONFormatterOptions = SafeStringifyOptions;
 
 export class JSONFormatter implements Formatter {
   private safeStringify: SafeStringify;
 
-  constructor() {
-    this.safeStringify = new SafeStringify();
+  constructor(options: JSONFormatterOptions = {}) {
+    this.safeStringify = new SafeStringify(options);
   }
 
   format(entry: LogEntry): string {

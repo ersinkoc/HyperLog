@@ -242,11 +242,6 @@ describe('Formatters', () => {
   });
 
   describe('CSVFormatter', () => {
-    let formatter: CSVFormatter;
-
-    beforeEach(() => {
-      formatter = new CSVFormatter();
-    });
 
     it('should handle error field formatting (line 47)', () => {
       const formatter = new CSVFormatter({

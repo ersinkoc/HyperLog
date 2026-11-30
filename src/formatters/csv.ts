@@ -1,4 +1,5 @@
 import { Formatter, LogEntry } from '../core/types';
+import { safeStringify } from '../utils/safe-stringify';
 
 export interface CSVFormatterOptions {
   fields?: string[];
@@ -40,7 +41,8 @@ export class CSVFormatter implements Formatter {
   
   private getFieldValue(entry: LogEntry, field: string): any {
     if (field === 'time' && entry.time) {
-      return new Date(entry.time).toISOString();
+      const date = new Date(entry.time);
+      return Number.isNaN(date.getTime()) ? entry.time : date.toISOString();
     }
     
     if (field === 'err' && entry.err) {
@@ -55,7 +57,8 @@ export class CSVFormatter implements Formatter {
       return '';
     }
     
-    const str = String(value);
+    const normalized = typeof value === 'object' ? safeStringify.normalize(value) : value;
+    const str = typeof normalized === 'object' && normalized !== null ? JSON.stringify(normalized) : String(normalized);
     
     // Check if value needs escaping
     if (!str.includes(this.options.delimiter) && 

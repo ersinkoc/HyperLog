@@ -1,5 +1,20 @@
+const MAX_CAUSE_DEPTH = 10;
+
+function read(obj: any, key: string): any {
+  try {
+    return obj[key];
+  } catch (err) {
+    return '[Getter threw: ' + (err instanceof Error ? err.message : String(err)) + ']';
+  }
+}
+
 export class ErrorSerializer {
-  serialize(err: Error | any): any {
+  /**
+   * Converts an Error into a plain object (name, message, stack, Node.js error
+   * properties, own enumerable properties and the `cause` chain). Self-referencing
+   * cause chains become `"[Circular]"` and throwing getters are reported in place.
+   */
+  serialize(err: Error | any, seen: Set<any> = new Set()): any {
     if (!err) {
       return err;
     }
@@ -8,47 +23,56 @@ export class ErrorSerializer {
       return err;
     }
 
+    if (seen.has(err)) {
+      return '[Circular]';
+    }
+    if (seen.size >= MAX_CAUSE_DEPTH) {
+      return '[Max Depth]';
+    }
+    seen.add(err);
+
     const serialized: any = {
-      message: err.message || 'Unknown error',
-      name: err.name || 'Error',
-      stack: err.stack
+      message: read(err, 'message') || 'Unknown error',
+      name: read(err, 'name') || 'Error',
+      stack: read(err, 'stack')
     };
 
     if ('code' in err) {
-      serialized.code = err.code;
+      serialized.code = read(err, 'code');
     }
 
     if ('errno' in err) {
-      serialized.errno = err.errno;
+      serialized.errno = read(err, 'errno');
     }
 
     if ('syscall' in err) {
-      serialized.syscall = err.syscall;
+      serialized.syscall = read(err, 'syscall');
     }
 
     if ('path' in err) {
-      serialized.path = err.path;
+      serialized.path = read(err, 'path');
     }
 
     if ('address' in err) {
-      serialized.address = err.address;
+      serialized.address = read(err, 'address');
     }
 
     if ('port' in err) {
-      serialized.port = err.port;
+      serialized.port = read(err, 'port');
     }
 
     for (const key of Object.keys(err)) {
       if (!(key in serialized) && key !== 'constructor' && key !== '__proto__') {
-        const value = err[key];
+        const value = read(err, key);
         if (value !== undefined) {
           serialized[key] = value;
         }
       }
     }
 
-    if (err.cause) {
-      serialized.cause = this.serialize(err.cause);
+    const cause = read(err, 'cause');
+    if (cause !== undefined && cause !== null) {
+      serialized.cause = typeof cause === 'object' ? this.serialize(cause, seen) : cause;
     }
 
     return serialized;

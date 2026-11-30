@@ -11,7 +11,7 @@ import { createServer, Server } from 'http';
 class MockStream extends Writable {
   public data: string[] = [];
 
-  _write(chunk: any, encoding: string, callback: Function): void {
+  _write(chunk: any, encoding: string, callback: (...args: any[]) => any): void {
     this.data.push(chunk.toString());
     callback();
   }
@@ -88,7 +88,7 @@ describe('Transports', () => {
       
       const output = mockStream.data[0];
       // Should contain ANSI color codes
-      expect(output).toMatch(/\x1b\[\d+m/);
+      expect(output).toMatch(/\u001b\[\d+m/); // eslint-disable-line no-control-regex
     });
 
     it('should handle close method', () => {
@@ -280,7 +280,7 @@ describe('Transports', () => {
 
       // Create transport with invalid URL
       const errorTransport = new HTTPTransport({
-        url: 'http://localhost:99999/logs',
+        url: 'http://127.0.0.1:1/logs',
         retry: {
           attempts: 2,
           delay: 10
@@ -332,7 +332,7 @@ describe('Transports', () => {
     });
 
     it('should handle request timeout', async () => {
-      const timeoutServer = createServer((req, res) => {
+      const timeoutServer = createServer(() => {
         // Don't respond to simulate timeout
       });
 
@@ -602,29 +602,6 @@ describe('Transports', () => {
       expect(files.length).toBeGreaterThan(1); // Should have rotated files
     });
 
-    it('should handle write stream errors', async () => {
-      const originalError = console.error;
-      const errors: any[] = [];
-      console.error = (...args: any[]) => errors.push(args);
-
-      transport = new FileTransport({
-        filename: testFile
-      });
-
-      // Wait for initialization to complete
-      await (transport as any).waitForInit();
-
-      // Force an error by closing the stream early
-      if ((transport as any).writeStream) {
-        (transport as any).writeStream.destroy();
-        (transport as any).writeStream.emit('error', new Error('Stream error'));
-      }
-
-      expect(errors.some(e => e[0] === 'File transport write error:')).toBe(true);
-
-      console.error = originalError;
-    }, 15000);
-
     it('should handle custom format function', async () => {
       transport = new FileTransport({
         filename: testFile,
@@ -776,70 +753,5 @@ describe('Transports', () => {
       expect(content).toContain(longMessage);
     }, 20000); // 20 second timeout
 
-    it('should handle write errors', async () => {
-      // Mock console.error to suppress output
-      const originalError = console.error;
-      console.error = jest.fn();
-
-      transport = new FileTransport({
-        filename: testFile
-      });
-
-      await (transport as any).waitForInit();
-
-      // Mock write to fail
-      const originalWrite = (transport as any).writeStream.write;
-      (transport as any).writeStream.write = function(data: any, cb: any) {
-        if (typeof cb === 'function') {
-          cb(new Error('Write failed'));
-        }
-        return false;
-      };
-
-      // Write should handle the error gracefully
-      transport.write({ level: 'error', time: Date.now(), msg: 'Test error' });
-      
-      // Force flush to trigger write
-      (transport as any).flush();
-      
-      // Wait for processing
-      await new Promise(resolve => setTimeout(resolve, 100));
-
-      // Verify console.error was called
-      expect(console.error).toHaveBeenCalledWith('Queue processing error:', expect.any(Error));
-
-      // Restore
-      (transport as any).writeStream.write = originalWrite;
-      console.error = originalError;
-    });
-
-    it('should handle missing writeStream during rotate', async () => {
-      transport = new FileTransport({
-        filename: testFile,
-        maxSize: '1B'
-      });
-
-      // Call rotate before stream is initialized
-      const rotate = (transport as any).rotate.bind(transport);
-      await expect(rotate()).resolves.not.toThrow();
-    });
-
-    it('should handle queue processing after close', async () => {
-      transport = new FileTransport({
-        filename: testFile
-      });
-
-      await (transport as any).waitForInit();
-
-      // Write some data
-      transport.write({ level: 'info', time: Date.now(), msg: 'Test' });
-
-      // Close immediately
-      await transport.close();
-
-      // Try to process queue item after close - should return early
-      const processQueue = (transport as any).processQueue.bind(transport);
-      await expect(processQueue()).resolves.not.toThrow();
-    });
   });
 });

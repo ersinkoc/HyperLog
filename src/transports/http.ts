@@ -2,7 +2,8 @@ import { request as httpRequest } from 'http';
 import { request as httpsRequest } from 'https';
 import { URL } from 'url';
 import { Transport, LogEntry, LogLevel } from '../core/types';
-import { JSONFormatter } from '../formatters/json';
+import { safeStringify } from '../utils/safe-stringify';
+import { registerBeforeExitFlush, unregisterBeforeExitFlush } from '../utils/exit-hooks';
 
 export interface HTTPTransportOptions {
   level?: LogLevel;
@@ -23,31 +24,47 @@ export class HTTPTransport implements Transport {
   type = 'http';
   level?: LogLevel;
   private options: HTTPTransportOptions;
-  private batch: LogEntry[] = [];
+  private batch: string[] = [];
   private flushTimer?: NodeJS.Timeout;
-  private formatter: JSONFormatter;
   private closed: boolean = false;
+  private inFlight = new Set<Promise<void>>();
 
+  /**
+   * Batches entries and POSTs them as `{"logs": [...]}`.
+   *
+   * Pending batches are sent when the batch is full, every `flushInterval` ms, on
+   * `flush()`/`close()` and when the process is about to exit naturally (event loop
+   * empty). They cannot be sent after `process.exit()` or an uncaught exception:
+   * `await logger.close()` before exiting explicitly.
+   *
+   * @throws if `url` is not a valid http(s) URL.
+   */
   constructor(options: HTTPTransportOptions) {
+    const url = new URL(options.url);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      throw new Error(`HTTPTransport url must use http or https: ${options.url}`);
+    }
     this.level = options.level;
     this.options = {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       batchSize: 100,
       flushInterval: 5000,
       timeout: 30000,
       retry: { attempts: 3, delay: 1000, backoff: 2 },
-      ...options
+      ...options,
+      // User headers are added to (not substituted for) the JSON content type.
+      headers: { 'Content-Type': 'application/json', ...options.headers }
     };
     
-    this.formatter = new JSONFormatter();
     this.startFlushTimer();
+    registerBeforeExitFlush(this);
   }
 
   write(entry: LogEntry): void {
     if (this.closed) return;
     
-    this.batch.push(entry);
+    // Serialize now so later mutations of logged objects do not change the entry.
+    this.batch.push(safeStringify.stringify(entry));
     
     if (this.batch.length >= (this.options.batchSize || 100)) {
       this.flush();
@@ -58,16 +75,26 @@ export class HTTPTransport implements Transport {
     this.flushTimer = setInterval(() => {
       this.flush();
     }, this.options.flushInterval || 5000);
+    // A pending batch is still sent on natural exit (beforeExit), so the timer
+    // itself must not keep the process alive.
+    this.flushTimer.unref();
   }
 
-  private async flush(): Promise<void> {
-    if (this.batch.length === 0) return;
-    
-    const logs = this.batch.splice(0, this.batch.length);
-    await this.sendWithRetry(logs);
+  /** Sends the pending batch and waits for every request still in flight. */
+  async flush(): Promise<void> {
+    if (this.batch.length > 0) {
+      const logs = this.batch.splice(0, this.batch.length);
+      const sending = this.sendWithRetry(logs).finally(() => {
+        this.inFlight.delete(sending);
+      });
+      this.inFlight.add(sending);
+    }
+    while (this.inFlight.size > 0) {
+      await Promise.all(Array.from(this.inFlight));
+    }
   }
 
-  private async sendWithRetry(logs: LogEntry[]): Promise<void> {
+  private async sendWithRetry(logs: string[]): Promise<void> {
     const retry = this.options.retry || { attempts: 3, delay: 1000 };
     let lastError: Error | undefined;
     
@@ -88,13 +115,13 @@ export class HTTPTransport implements Transport {
     console.error('Failed to send logs after retries:', lastError);
   }
 
-  private async send(logs: LogEntry[]): Promise<void> {
+  private async send(logs: string[]): Promise<void> {
     return new Promise((resolve, reject) => {
       const url = new URL(this.options.url);
       const isHttps = url.protocol === 'https:';
       const request = isHttps ? httpsRequest : httpRequest;
       
-      const data = JSON.stringify({ logs });
+      const data = '{"logs":[' + logs.join(',') + ']}';
       
       const reqOptions = {
         hostname: url.hostname,
@@ -102,7 +129,7 @@ export class HTTPTransport implements Transport {
         path: url.pathname + url.search,
         method: this.options.method || 'POST',
         headers: {
-          ...(this.options.headers || { 'Content-Type': 'application/json' }),
+          ...this.options.headers,
           'Content-Length': Buffer.byteLength(data)
         },
         timeout: this.options.timeout || 30000
@@ -112,7 +139,7 @@ export class HTTPTransport implements Transport {
         let responseData = '';
         
         res.on('data', (chunk) => {
-          responseData += chunk;
+          if (responseData.length < 1024) responseData += chunk;
         });
         
         res.on('end', () => {
@@ -147,5 +174,6 @@ export class HTTPTransport implements Transport {
     }
     
     await this.flush();
+    unregisterBeforeExitFlush(this);
   }
 }

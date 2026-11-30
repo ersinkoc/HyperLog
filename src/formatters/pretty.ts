@@ -1,4 +1,6 @@
 import { Formatter, LogEntry, LogLevel } from '../core/types';
+import { safeStringify } from '../utils/safe-stringify';
+import { escapeControlChars } from '../utils/sanitize';
 
 export interface PrettyFormatterOptions {
   colors?: boolean;
@@ -31,28 +33,28 @@ export class PrettyFormatter implements Formatter {
     const parts: string[] = [];
     
     // Timestamp
-    if (this.options.timestamp) {
+    if (this.options.timestamp && entry.time !== undefined) {
       const timestamp = this.formatTimestamp(entry.time);
       parts.push(this.colorize(timestamp, '\x1b[90m'));
     }
 
     // Level
-    const level = entry.level.toUpperCase().padEnd(5);
-    parts.push(this.colorize(level, this.colors[entry.level]));
+    const level = escapeControlChars(String(entry.level).toUpperCase()).padEnd(5);
+    parts.push(this.colorize(level, this.colors[entry.level] ?? ''));
 
     // Name
     if (entry.name) {
-      parts.push(this.colorize(`[${entry.name}]`, '\x1b[36m'));
+      parts.push(this.colorize(`[${escapeControlChars(String(entry.name))}]`, '\x1b[36m'));
     }
 
     // PID
     if (entry.pid) {
-      parts.push(this.colorize(`(${entry.pid})`, '\x1b[90m'));
+      parts.push(this.colorize(`(${escapeControlChars(String(entry.pid))})`, '\x1b[90m'));
     }
 
     // Message
     if (entry.msg) {
-      parts.push(entry.msg);
+      parts.push(escapeControlChars(String(entry.msg)));
     }
 
     // Additional fields
@@ -72,9 +74,10 @@ export class PrettyFormatter implements Formatter {
 
   private formatTimestamp(time: number): string {
     if (this.options.timestamp === 'ISO8601') {
-      return new Date(time).toISOString();
+      const date = new Date(time);
+      if (!Number.isNaN(date.getTime())) return date.toISOString();
     }
-    return String(time);
+    return escapeControlChars(String(time));
   }
 
   private colorize(text: string, color: string): string {
@@ -91,11 +94,12 @@ export class PrettyFormatter implements Formatter {
   }
 
   private formatObject(obj: Record<string, any>): string {
-    const pairs = Object.entries(obj).map(([key, value]) => {
-      const formattedValue = typeof value === 'object' 
-        ? JSON.stringify(value) 
+    const pairs = Object.keys(obj).map(key => {
+      const value = safeStringify.normalize(obj[key]);
+      const formattedValue = typeof value === 'object' && value !== null
+        ? JSON.stringify(value)
         : String(value);
-      return `${key}=${formattedValue}`;
+      return `${escapeControlChars(key)}=${escapeControlChars(formattedValue)}`;
     });
     return pairs.join(' ');
   }
@@ -108,16 +112,17 @@ export class PrettyFormatter implements Formatter {
     const parts: string[] = [];
     
     if (err.name || err.message) {
-      const errorLine = `${err.name || 'Error'}: ${err.message || 'Unknown error'}`;
+      const errorLine = escapeControlChars(`${err.name || 'Error'}: ${err.message || 'Unknown error'}`);
       parts.push(this.colorize(errorLine, '\x1b[31m'));
     }
 
     if (err.code) {
-      parts.push(this.colorize(`Code: ${err.code}`, '\x1b[33m'));
+      parts.push(this.colorize(`Code: ${escapeControlChars(String(err.code))}`, '\x1b[33m'));
     }
 
-    if (err.stack) {
-      const stack = err.stack.split('\n').slice(1).join('\n');
+    if (typeof err.stack === 'string') {
+      // Keep the stack's own line breaks, but neutralise control characters inside lines.
+      const stack = err.stack.split('\n').slice(1).map((line: string) => escapeControlChars(line)).join('\n');
       parts.push(this.colorize(stack, '\x1b[90m'));
     }
 

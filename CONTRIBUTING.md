@@ -7,7 +7,7 @@ We love your input! We want to make contributing to HyperLog as easy and transpa
 1. Fork the repo and create your branch from `main`
 2. If you've added code that should be tested, add tests
 3. If you've changed APIs, update the documentation
-4. Ensure the test suite passes with 90%+ coverage
+4. Ensure `npm run check` passes (lint, typecheck, tests with the coverage thresholds in jest.config.js)
 5. Make sure your code lints
 6. Issue that pull request!
 
@@ -21,7 +21,7 @@ We love your input! We want to make contributing to HyperLog as easy and transpa
 ## Testing
 
 - Write tests for all new features
-- Maintain 90%+ test coverage
+- Keep coverage at or above the thresholds in jest.config.js
 - Run `npm test` to run the test suite
 - Run `npm run bench` to check performance
 

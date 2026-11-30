@@ -1,5 +1,4 @@
 import { Logger } from '../src/core/logger';
-import { ConsoleTransport } from '../src/transports/console';
 import { StreamTransport } from '../src/transports/stream';
 import { Writable } from 'stream';
 
@@ -10,7 +9,7 @@ describe('Logger', () => {
   class MockStream extends Writable {
     public logs: string[] = [];
 
-    _write(chunk: any, encoding: string, callback: Function): void {
+    _write(chunk: any, encoding: string, callback: (...args: any[]) => any): void {
       this.logs.push(chunk.toString().trim());
       callback();
     }

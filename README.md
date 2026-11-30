@@ -1,21 +1,22 @@
 # @oxog/hyperlog
 
-Ultra-fast, zero-dependency Node.js logger with advanced features for production use.
+Fast, zero-dependency Node.js logger with advanced features for production use.
 
 ## Features
 
-- **Blazing Fast**: 1M+ logs/second with minimal overhead
+- **Fast**: 1M+ JSON logs/second on a modern machine ([benchmark](#performance))
 - **Zero Dependencies**: Everything implemented from scratch
 - **Multiple Transports**: Console, file, HTTP, streams, syslog
 - **Structured Logging**: First-class JSON support
-- **File Rotation**: Size-based and time-based with compression
+- **File Rotation**: Size-based and date-based with compression; buffered lines are flushed on exit
 - **Child Loggers**: Hierarchical logging with inherited context
-- **Async-Safe**: Non-blocking I/O for all operations
+- **Safe Serialization**: Circular references, BigInt, Error causes, throwing getters and very deep objects never break a log line
+- **Redaction**: By key name or path, without modifying your objects
+- **Injection-safe text output**: Newlines and terminal escape sequences in pretty/logfmt/syslog output are escaped
 - **TypeScript Support**: Full type definitions included
-- **Production Ready**: Battle-tested performance optimizations
 - **Framework Integration**: Express & Fastify middleware included
 - **CLI Tools**: Log analysis, conversion, and manipulation utilities
-- **Syslog Support**: RFC3164 and RFC5424 compliant
+- **Syslog Support**: RFC3164 and RFC5424 message formats over UDP
 - **Log Sampling**: Reduce log volume with configurable sampling
 - **Rate Limiting**: Prevent log flooding with token bucket algorithm
 - **Metrics & Analytics**: Built-in metrics aggregation and reporting
@@ -53,10 +54,13 @@ const logger = hyperlog.create({
   hostname: true,          // include hostname
   pid: true,              // include process ID
   transports: [],         // custom transports
-  redact: ['password'],   // fields to redact
+  redact: ['password'],   // fields to redact (see Redaction)
   filter: (entry) => true // custom filter function
 });
 ```
+
+An invalid `level` (e.g. `'INFO'` or `'verbose'`) throws instead of silently dropping
+every log.
 
 ### Log Levels
 
@@ -87,6 +91,24 @@ const requestLogger = logger.child({ requestId: 'abc-123' });
 requestLogger.info('Processing request');
 // Output includes requestId in all logs
 ```
+
+Child loggers share the parent's transports, `withContext()` context, sampling, rate
+limit and metrics.
+
+### Redaction
+
+```typescript
+const logger = hyperlog.create({
+  redact: [
+    'password',            // this key at any depth
+    'user.credentials',    // a path from the root of the entry
+    'users.*.email'        // `*` matches any key or array index
+  ]
+});
+```
+
+Redacted values become `"[REDACTED]"` in the output; the objects you pass in are never
+modified.
 
 ### Context Management
 
@@ -124,12 +146,30 @@ new ConsoleTransport({
 ```typescript
 new FileTransport({
   filename: 'app.log',
-  maxSize: '100MB',
-  maxFiles: 10,
-  compress: true,
-  datePattern: 'YYYY-MM-DD'
+  maxSize: '100MB',         // rotate before the file exceeds 100 MB
+  maxFiles: 10,             // keep 10 rotated files (or an age: '14d')
+  compress: true,           // gzip rotated files
+  datePattern: 'YYYY-MM-DD',// one file per day: app-2024-01-31.log
+  onError: (err) => {}      // write/rotation errors (default: console.error)
 })
 ```
+
+Lines are buffered (4 KB or 1 s by default) and written synchronously, so they stay
+in order and are written even when the process ends with `process.exit()` or an
+uncaught exception. Errors opening the file (e.g. `EACCES`) are thrown by the
+constructor.
+
+### Shutting down
+
+```typescript
+process.on('SIGTERM', async () => {
+  await logger.close(); // flushes every transport (file buffers, pending HTTP batches)
+  process.exit(0);
+});
+```
+
+File transports also flush automatically on exit. HTTP batches are sent when the event
+loop empties, but not after `process.exit()`, so close the logger first.
 
 ### HTTP Transport
 
@@ -150,6 +190,9 @@ new StreamTransport({
   format: 'json'
 })
 ```
+
+The batch is posted as `{"logs": [...]}` with `Content-Type: application/json` (custom
+`headers` are added to it).
 
 ## Multiple Transports
 
@@ -176,6 +219,8 @@ new SyslogTransport({
   rfc3164: true
 })
 ```
+
+Only UDP is implemented (`protocol: 'tcp'` falls back to UDP with a warning).
 
 ## Framework Integration
 
@@ -210,21 +255,30 @@ fastify.register(hyperlog.fastifyLogger({
 # Pretty print logs
 hyperlog pretty app.log
 
-# Tail logs with filtering
+# Tail logs with filtering (-f follows the file, Ctrl+C to stop)
 hyperlog tail -f app.log --level error --grep "database"
 
 # Analyze log patterns
 hyperlog analyze app.log
 
-# Convert formats
-hyperlog convert app.log --from json --to csv
+# Convert JSON logs to csv, logfmt or json
+hyperlog convert app.log --to csv
+
+# Merge files, sorted by time
+hyperlog merge a.log b.log --sort time
 
 # Extract time range
 hyperlog extract app.log --from "2024-01-01" --to "2024-01-31"
 
 # Performance analysis
 hyperlog perf app.log --slow 1000
+
+hyperlog --help
+hyperlog --version
 ```
+
+Control characters in log content are escaped before printing, so a crafted log line
+cannot inject terminal escape sequences.
 
 ## Advanced Features
 
@@ -237,7 +291,8 @@ const logger = hyperlog.create({
   sampling: {
     enabled: true,
     rate: 0.1, // Sample 10% of logs
-    adaptive: true // Automatically adjust rate
+    adaptive: true, // Automatically adjust rate...
+    targetPerSecond: 1000 // ...to stay near 1000 logs/sec
   }
 });
 ```
@@ -264,26 +319,35 @@ Built-in metrics collection:
 const logger = hyperlog.create({
   metrics: {
     enabled: true,
-    interval: 10000 // Report every 10 seconds
+    interval: 10000, // Report every 10 seconds...
+    onReport: (snapshot) => console.log(snapshot.counts.total) // ...to this callback
   }
 });
 
-// Get metrics snapshot
+// Or poll: a snapshot of what was collected since the previous snapshot
 const metrics = logger.getMetrics();
-console.log(metrics.counts.total); // Total logs
-console.log(metrics.throughput.current); // Current logs/sec
-console.log(metrics.topErrors); // Most common errors
+if (metrics) {
+  console.log(metrics.counts.total); // Logs since the previous snapshot
+  console.log(metrics.throughput.current); // Current logs/sec
+  console.log(metrics.topErrors); // Most common errors
+}
 ```
 
 ## Performance
 
-Benchmarks on a typical development machine:
+`npm run bench` (1,000,000 logs per case, Node.js 24, Linux desktop; numbers vary by
+machine):
 
-- Simple string logging: **1,000,000+ ops/sec**
-- Object logging: **700,000+ ops/sec**
-- Child logger: **750,000+ ops/sec**
-- Memory usage: < 6MB for 1M logs
-- With sampling (10%): **10,000,000+ ops/sec**
+| Case | ops/sec |
+| --- | --- |
+| String message, JSON formatted | ~1,800,000 |
+| Object + message, JSON formatted | ~1,300,000 |
+| Child logger | ~1,150,000 |
+| Object + message to `FileTransport` (to disk) | ~1,000,000 |
+| 10% sampling | ~12,000,000 |
+| Below the level (`debug` at `info`) | ~95,000,000 |
+
+Retained memory stays flat: the file transport writes its buffer every 4 KB.
 
 ## Production Best Practices
 

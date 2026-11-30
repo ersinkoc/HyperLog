@@ -1,4 +1,5 @@
 import { Formatter, LogEntry } from '../core/types';
+import { safeStringify } from '../utils/safe-stringify';
 
 export class LogfmtFormatter implements Formatter {
   format(entry: LogEntry): string {
@@ -10,7 +11,7 @@ export class LogfmtFormatter implements Formatter {
     }
     
     if (entry.level) {
-      pairs.push(`level=${entry.level}`);
+      pairs.push(`level=${this.formatValue(entry.level)}`);
     }
     
     if (entry.name) {
@@ -22,7 +23,7 @@ export class LogfmtFormatter implements Formatter {
     }
     
     if (entry.pid) {
-      pairs.push(`pid=${entry.pid}`);
+      pairs.push(`pid=${this.formatValue(entry.pid)}`);
     }
     
     if (entry.msg) {
@@ -54,7 +55,7 @@ export class LogfmtFormatter implements Formatter {
       
       const formattedValue = this.formatValue(value);
       if (formattedValue !== null) {
-        pairs.push(`${key}=${formattedValue}`);
+        pairs.push(`${this.formatKey(key)}=${formattedValue}`);
       }
     }
     
@@ -73,26 +74,32 @@ export class LogfmtFormatter implements Formatter {
       case 'number':
       case 'boolean':
         return String(value);
-      case 'object':
-        if (value instanceof Date) {
-          return this.escapeString(value.toISOString());
-        }
-        if (Array.isArray(value)) {
-          return this.escapeString(JSON.stringify(value));
-        }
-        return this.escapeString(JSON.stringify(value));
+      case 'object': {
+        const normalized = safeStringify.normalize(value);
+        return this.escapeString(typeof normalized === 'string' ? normalized : JSON.stringify(normalized));
+      }
       default:
         return this.escapeString(String(value));
     }
   }
   
+  private formatKey(key: string): string {
+    // logfmt keys cannot contain spaces, quotes, '=' or control characters
+    // eslint-disable-next-line no-control-regex
+    const safe = key.replace(/[\s"=\u0000-\u001f\u007f-\u009f]/g, '_');
+    return safe === '' ? '_' : safe;
+  }
+
   private escapeString(str: string): string {
-    // Check if string needs escaping
-    if (!/[\s"=]/.test(str)) {
+    // Check if string needs quoting (whitespace, quotes, '=', backslashes, control chars)
+    // eslint-disable-next-line no-control-regex
+    if (str !== '' && !/[\s"=\\\u0000-\u001f\u007f-\u009f]/.test(str)) {
       return str;
     }
-    
-    // Escape quotes and wrap in quotes
-    return '"' + str.replace(/"/g, '\\"') + '"';
+
+    // JSON string escaping: quotes, backslashes, newlines and other control characters
+    // are escaped, so a value can never start a new log line.
+    // eslint-disable-next-line no-control-regex
+    return JSON.stringify(str).replace(/[\u007f-\u009f]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
   }
 }

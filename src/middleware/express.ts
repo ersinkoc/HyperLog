@@ -1,4 +1,5 @@
 import { Logger } from '../core/logger';
+import { sanitizeBody } from './sanitize-body';
 import { Request, Response, NextFunction } from '../types/express';
 
 export interface ExpressLoggerOptions {
@@ -57,7 +58,7 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
       ip: req.ip || (req as any).socket?.remoteAddress
     };
 
-    if (includeQuery && Object.keys(req.query).length > 0) {
+    if (includeQuery && req.query && Object.keys(req.query).length > 0) {
       requestData.query = req.query;
     }
 
@@ -80,18 +81,6 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
     }
 
     requestLogger.info(requestData, 'Incoming request');
-
-    // Capture response
-    const originalSend = res.send;
-    const originalJson = res.json;
-
-    res.send = function(data: any) {
-      return originalSend.call(this, data);
-    };
-
-    res.json = function(data: any) {
-      return originalJson.call(this, data);
-    };
 
     // Log response
     res.on('finish', () => {
@@ -123,27 +112,5 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
 }
 
 function generateRequestId(): string {
-  return `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-}
-
-function sanitizeBody(body: any): any {
-  if (!body || typeof body !== 'object') {
-    return body;
-  }
-
-  const sanitized = { ...body };
-  const sensitiveFields = ['password', 'token', 'secret', 'authorization', 'api_key', 'apikey'];
-
-  const sanitizeObject = (obj: any) => {
-    for (const key in obj) {
-      if (sensitiveFields.some(field => key.toLowerCase().includes(field.toLowerCase()))) {
-        obj[key] = '[REDACTED]';
-      } else if (typeof obj[key] === 'object' && obj[key] !== null) {
-        sanitizeObject(obj[key]);
-      }
-    }
-  };
-
-  sanitizeObject(sanitized);
-  return sanitized;
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 }

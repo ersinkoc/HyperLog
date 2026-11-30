@@ -3,32 +3,41 @@ export interface SamplerOptions {
   seed?: number; // Optional seed for deterministic sampling
 }
 
+function assertRate(rate: number): void {
+  if (typeof rate !== 'number' || !(rate >= 0 && rate <= 1)) {
+    throw new Error('Sampling rate must be between 0 and 1');
+  }
+}
+
+/**
+ * Deterministic sampler: keeps exactly `rate` of the calls over time (e.g. 7 of every
+ * 10 calls for rate 0.7), spread evenly.
+ */
 export class Sampler {
   private rate: number;
-  private counter: number = 0;
-  private seed: number;
+  private accumulator: number;
 
   constructor(options: SamplerOptions) {
-    if (options.rate < 0 || options.rate > 1) {
-      throw new Error('Sampling rate must be between 0 and 1');
-    }
-    
+    assertRate(options.rate);
     this.rate = options.rate;
-    this.seed = options.seed || Date.now();
+    // The seed only shifts which calls of each cycle are kept.
+    this.accumulator = options.seed !== undefined ? Math.abs(options.seed) % 1 : 0;
   }
 
   shouldSample(): boolean {
-    if (this.rate === 1) return true;
-    if (this.rate === 0) return false;
+    if (this.rate >= 1) return true;
+    if (this.rate <= 0) return false;
 
-    // Simple deterministic sampling based on counter
-    this.counter++;
-    const threshold = Math.floor(1 / this.rate);
-    return (this.counter + this.seed) % threshold === 0;
+    this.accumulator += this.rate;
+    if (this.accumulator >= 1) {
+      this.accumulator -= 1;
+      return true;
+    }
+    return false;
   }
 
   reset(): void {
-    this.counter = 0;
+    this.accumulator = 0;
   }
 
   getRate(): number {
@@ -36,15 +45,14 @@ export class Sampler {
   }
 
   setRate(rate: number): void {
-    if (rate < 0 || rate > 1) {
-      throw new Error('Sampling rate must be between 0 and 1');
-    }
+    assertRate(rate);
     this.rate = rate;
   }
 }
 
 export class AdaptiveSampler extends Sampler {
   private window: number[] = [];
+  private head: number = 0;
   private windowSize: number;
   private targetRate: number;
   private minRate: number;
@@ -67,17 +75,22 @@ export class AdaptiveSampler extends Sampler {
     const now = Date.now();
     this.window.push(now);
 
-    // Remove old entries outside the window
-    const cutoff = now - 1000; // 1 second window
-    while (this.window.length > 0 && this.window[0] < cutoff) {
-      this.window.shift();
+    // Remove old entries outside the 1 second window (amortised O(1))
+    const cutoff = now - 1000;
+    while (this.head < this.window.length && this.window[this.head] < cutoff) {
+      this.head++;
     }
+    if (this.head > 1024 && this.head * 2 > this.window.length) {
+      this.window = this.window.slice(this.head);
+      this.head = 0;
+    }
+    const inWindow = this.window.length - this.head;
 
     // Adjust rate based on current throughput
-    if (this.window.length > this.targetRate) {
+    if (inWindow > this.targetRate) {
       // Too many logs, decrease sampling rate
       this.setRate(Math.max(this.minRate, this.getRate() * 0.9));
-    } else if (this.window.length < this.targetRate * 0.8) {
+    } else if (inWindow < this.targetRate * 0.8) {
       // Too few logs, increase sampling rate
       this.setRate(Math.min(this.maxRate, this.getRate() * 1.1));
     }
@@ -88,7 +101,8 @@ export class AdaptiveSampler extends Sampler {
   getCurrentThroughput(): number {
     const now = Date.now();
     const cutoff = now - 1000;
-    const recentLogs = this.window.filter(t => t >= cutoff);
-    return recentLogs.length;
+    let count = 0;
+    for (let i = this.window.length - 1; i >= this.head && this.window[i] >= cutoff; i--) count++;
+    return count;
   }
 }

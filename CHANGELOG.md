@@ -2,6 +2,102 @@
 
 All notable changes to @oxog/hyperlog will be documented in this file.
 
+## [1.1.0] - 2026-11-30
+
+First release since 1.0.0. Every fix below has a regression test (`tests/hardening.test.ts`,
+`tests/file-transport.test.ts`, `tests/cli.test.ts`, `tests/package/`).
+
+### Fixed
+
+- **File transport lost logs.** Buffered lines were only written once 4 KB accumulated, so
+  short-lived processes, `process.exit()` and uncaught exceptions lost them; `close()`
+  never resolved (and wrote only part of the data) once more than one chunk was queued;
+  its flush timer kept the process alive. Lines are now written with synchronous
+  `fs.writeSync` (buffered, every 4 KB / 1 s by default) and flushed on process exit.
+- **File rotation** – `maxFiles` cleanup deleted *any* file starting with the log name
+  (`application.log`, `app-audit.log`, ...); `datePattern` never switched to the next
+  day's file; a line could be split across files; filenames without an extension broke
+  date-based names. Rotation now happens between lines, cleanup only touches files the
+  transport created, and day/hour changes open the new file (compressing the old one with
+  `compress: true`).
+- **Errors are surfaced**: the file transport throws when the log file cannot be opened
+  (e.g. `EACCES`) instead of printing and dropping every line, and reports later write /
+  rotation / compression errors to the new `onError` option (default: `console.error`).
+  `FileRotator.rotate()` now rejects on errors instead of only printing them.
+- **Serialization** – shared (non-circular) references were replaced by `"[Circular]"`; a
+  throwing getter or `toJSON`, or a very deep object, turned the whole line into the
+  non-JSON text `[Stringify Error: ...]`; nested `err` values lost `cause` and custom
+  properties; an Error whose `cause` chain was circular made `logger.error()` throw a
+  `RangeError`; the pretty formatter threw on BigInt/circular fields (line lost).
+- **Redaction** mutated the caller's nested objects (a logged `{ user: { password } }` had
+  its password replaced in the application's own object) and threw `RangeError` on
+  circular objects.
+- **Express middleware** with `includeBody: true` replaced nested sensitive fields in
+  `req.body` itself, so route handlers received `"[REDACTED]"` instead of the real value.
+- **Fastify plugin** was encapsulated by Fastify, so routes registered on the application
+  were never logged; it now behaves like a `fastify-plugin`-wrapped plugin.
+- **Log injection** – newlines and ANSI escape sequences in messages/fields were written
+  raw by the pretty formatter, logfmt formatter, syslog transport and the CLI, allowing
+  forged log lines and terminal control sequences. They are now escaped (`\n`, `\u001b`).
+- **Levels** – an invalid level (`'INFO'`, `'verbose'`) silently dropped every log and
+  `setLevel('toString')` was accepted; a user field named `level` (e.g. `{ level: 7 }`)
+  made the entry disappear. Invalid levels now throw and core fields cannot be overwritten.
+- `timestamp: false` was ignored.
+- **Child loggers** did not see the parent's `withContext()` context, got their own rate
+  limiter and sampler (per-request children bypassed `rateLimit`), and each started its
+  own metrics timer.
+- **Metrics**: the metrics timer called `getSnapshot()` and discarded the result, which
+  reset the counters every `interval`; throughput tracking was quadratic (≈18k logs/s with
+  metrics enabled); durations and error messages grew without bound.
+- `Sampler` kept 100% of logs for any rate above 0.5; `sampling.adaptive` was ignored.
+- HTTP transport: its timer kept the process alive; custom `headers` dropped
+  `Content-Type: application/json`; a circular reference in an entry failed the whole
+  batch; `close()` did not wait for requests in flight.
+- Syslog transport: its UDP socket kept the process alive; `facility: 0` (KERN) was
+  replaced by LOCAL0; RFC 5424 structured-data names were not sanitized.
+- `StreamTransport.close()` ended `process.stdout`, breaking later output (EPIPE).
+- `FastJSON` produced invalid JSON for strings containing newlines or control characters
+  and for keys containing quotes, and overflowed the stack on circular objects.
+- `RingBuffer` had test-specific special cases (a full buffer of `A` bytes read back empty).
+- `AsyncWriteQueue.process()` handled only one item per call and `drain()` could hang.
+- CLI: `hyperlog tail -f app.log` (README form) treated `-f` as the filename and `-f` was
+  not implemented; `--version` did not exist; `convert --to` other than csv printed nothing.
+- TypeScript: the published declarations imported `../types/express` / `../types/fastify`,
+  which were not shipped; `logger.getMetrics()` was typed as possibly undefined;
+  `hyperlog.expressLogger` / `hyperlog.fastifyLogger` (README) did not exist on the
+  default export.
+
+### Added
+
+- Redaction by path: `redact: ['user.password', 'users.*.email']`.
+- `logger.flush()`, `logger.flushSync()`, `logger.isLevelEnabled()`, `logger.getLevel()`.
+- `metrics.onReport` callback (the `interval` timer only runs when it is set).
+- `sampling.targetPerSecond` for adaptive sampling.
+- FileTransport `onError` option; a `format` function may return `null` to skip an entry.
+- `JSONFormatter` / `SafeStringify` options `maxDepth` (default 100) and `maxStringLength`.
+- CLI: `tail -f` follows the file, `--version`, `convert --to logfmt|json`.
+- `escapeControlChars` export; option interfaces are exported.
+
+### Changed
+
+- FileTransport writes synchronously (buffered) instead of through a write stream; default
+  `flushInterval` is 1000 ms (`0` disables the timer). `maxFiles` counts rotated files
+  (the active file is not counted).
+- `getMetrics()` returns `MetricsSnapshot | null`; each call (and each `onReport`) resets
+  the counters, as before.
+- `LogEntry.time` is optional (absent with `timestamp: false`).
+- Pretty CLI output is colored only on a TTY (and not with `NO_COLOR`).
+- `engines.node` is `>=18` (1.0.0 declared `>=14` but required `stream/promises`).
+- Package: `exports` map (with `./package.json`), no source maps, repository URLs fixed;
+  the default export now also carries the transports, formatters and middleware.
+- README performance numbers come from `npm run bench` (the previous figures could not be
+  reproduced: the old benchmark measured ~0.5–0.7M ops/s and retained ~1 GB).
+
+### Deprecated
+
+- `SyslogTransport` `protocol: 'tcp'` is not implemented; it falls back to UDP with a
+  warning (as in 1.0.0) and is now documented as such.
+
 ## [1.0.0] - 2025-07-18
 
 ### Features

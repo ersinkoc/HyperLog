@@ -1,10 +1,18 @@
 import { createSocket, Socket } from 'dgram';
+import { hostname } from 'os';
 import { Transport, LogEntry, LogLevel } from '../core/types';
+import { safeStringify } from '../utils/safe-stringify';
+import { escapeControlChars } from '../utils/sanitize';
 
 export interface SyslogTransportOptions {
   level?: LogLevel;
   host?: string;
   port?: number;
+  /**
+   * Only UDP is implemented. `'tcp'` is accepted for compatibility but falls back to
+   * `'udp4'` with a warning.
+   * @deprecated value `'tcp'`: not implemented.
+   */
   protocol?: 'udp4' | 'udp6' | 'tcp';
   facility?: number;
   tag?: string;
@@ -65,14 +73,15 @@ export class SyslogTransport implements Transport {
       ...options
     };
     
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    this.hostname = require('os').hostname();
+    this.hostname = hostname();
     this.connect();
   }
 
   private connect(): void {
     if (this.options.protocol === 'udp4' || this.options.protocol === 'udp6') {
       this.socket = createSocket(this.options.protocol);
+      // A UDP socket must not keep the process alive after the application is done.
+      this.socket.unref();
       this.connected = true;
       
       this.socket.on('error', (err) => {
@@ -102,7 +111,7 @@ export class SyslogTransport implements Transport {
 
   private formatSyslogMessage(entry: LogEntry): string {
     const severity = SYSLOG_SEVERITY[entry.level];
-    const facility = this.options.facility || SYSLOG_FACILITY.LOCAL0;
+    const facility = this.options.facility ?? SYSLOG_FACILITY.LOCAL0;
     const priority = facility * 8 + severity;
     
     if (this.options.rfc3164) {
@@ -119,8 +128,8 @@ export class SyslogTransport implements Transport {
     }
   }
 
-  private formatRFC3164Timestamp(time: number): string {
-    const date = new Date(time);
+  private formatRFC3164Timestamp(time: number | undefined): string {
+    const date = new Date(time ?? Date.now());
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
                    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     
@@ -135,7 +144,7 @@ export class SyslogTransport implements Transport {
 
   private formatRFC5424Message(priority: number, entry: LogEntry): string {
     const version = 1;
-    const timestamp = new Date(entry.time).toISOString();
+    const timestamp = new Date(entry.time ?? Date.now()).toISOString();
     const hostname = this.hostname;
     const appName = this.options.tag;
     const procId = entry.pid || process.pid;
@@ -162,8 +171,8 @@ export class SyslogTransport implements Transport {
     
     // Add metadata
     if (Object.keys(meta).length > 0) {
-      const params = Object.entries(meta)
-        .map(([key, value]) => `${key}="${this.escapeSDParam(String(value))}"`)
+      const params = Object.keys(meta)
+        .map(key => `${this.formatSDName(key)}="${this.escapeSDParam(this.stringValue(meta[key]))}"`)
         .join(' ');
       elements.push(`[meta@32473 ${params}]`);
     }
@@ -175,7 +184,7 @@ export class SyslogTransport implements Transport {
         `message="${this.escapeSDParam(err.message || '')}"`
       ];
       if ('code' in err && err.code) {
-        errorParams.push(`code="${this.escapeSDParam(String(err.code))}"`);
+        errorParams.push(`code="${this.escapeSDParam(String((err as any).code))}"`);
       }
       elements.push(`[error@32473 ${errorParams.join(' ')}]`);
     }
@@ -183,27 +192,42 @@ export class SyslogTransport implements Transport {
     return elements.join('');
   }
 
+  private stringValue(value: any): string {
+    const normalized = safeStringify.normalize(value);
+    return typeof normalized === 'object' && normalized !== null ? JSON.stringify(normalized) : String(normalized);
+  }
+
+  /** RFC 5424 PARAM-NAME: 1-32 printable US-ASCII characters except '=', ' ', ']' and '"'. */
+  private formatSDName(key: string): string {
+    const safe = key.replace(/[^\x21-\x7e]|[= \]"]/g, '_').slice(0, 32);
+    return safe === '' ? '_' : safe;
+  }
+
   private escapeSDParam(value: string): string {
-    return value
-      .replace(/\\/g, '\\\\')
-      .replace(/"/g, '\\"')
-      .replace(/]/g, '\\]');
+    // Escape the RFC 5424 specials first, then make control characters visible.
+    return escapeControlChars(
+      value
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/]/g, '\\]')
+    );
   }
 
   private formatMessage(entry: LogEntry): string {
     if (entry.msg) {
-      return entry.msg;
+      // A raw newline would let a message forge extra lines in the syslog file.
+      return escapeControlChars(String(entry.msg));
     }
     
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { level: _, time: __, hostname: ___, pid: ____, name: _____, err, ...meta } = entry;
     
     if (err) {
-      return `${err.name || 'Error'}: ${err.message || 'Unknown error'}`;
+      return escapeControlChars(`${err.name || 'Error'}: ${err.message || 'Unknown error'}`);
     }
     
     if (Object.keys(meta).length > 0) {
-      return JSON.stringify(meta);
+      return safeStringify.stringify(meta);
     }
     
     return 'Log entry';

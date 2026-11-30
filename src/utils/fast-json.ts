@@ -2,9 +2,11 @@ export class FastJSON {
   private static readonly stringCache = new Map<string, string>();
   private static readonly cacheSize = 1000;
 
+  private ancestors: any[] = [];
+
   stringify(obj: any): string {
     if (obj === null) return 'null';
-    if (obj === undefined) return 'undefined';
+    if (obj === undefined) return 'null';
     
     const type = typeof obj;
     
@@ -15,48 +17,31 @@ export class FastJSON {
         return this.stringifyNumber(obj);
       case 'boolean':
         return obj ? 'true' : 'false';
-      case 'object':
+      case 'object': {
         if (obj instanceof Date) {
-          return `"${obj.toISOString()}"`;
+          return Number.isNaN(obj.getTime()) ? 'null' : `"${obj.toISOString()}"`;
         }
-        if (Array.isArray(obj)) {
-          return this.stringifyArray(obj);
+        if (this.ancestors.includes(obj)) {
+          return '"[Circular]"';
         }
-        return this.stringifyObject(obj);
+        this.ancestors.push(obj);
+        try {
+          return Array.isArray(obj) ? this.stringifyArray(obj) : this.stringifyObject(obj);
+        } finally {
+          this.ancestors.pop();
+        }
+      }
       default:
-        return `"${String(obj)}"`;
+        return JSON.stringify(String(obj));
     }
   }
 
   private stringifyString(str: string): string {
-    // Check cache first
     const cached = FastJSON.stringCache.get(str);
-    if (cached) return cached;
+    if (cached !== undefined) return cached;
 
-    // Fast path for strings without special characters
-    if (!/[\\"\\n\\r\\t\\b\\f]/.test(str)) {
-      const result = `"${str}"`;
-      this.addToCache(str, result);
-      return result;
-    }
-
-    // Escape special characters
-    let result = '"';
-    for (let i = 0; i < str.length; i++) {
-      const char = str[i];
-      switch (char) {
-        case '"': result += '\\"'; break;
-        case '\\': result += '\\\\'; break;
-        case '\n': result += '\\n'; break;
-        case '\r': result += '\\r'; break;
-        case '\t': result += '\\t'; break;
-        case '\b': result += '\\b'; break;
-        case '\f': result += '\\f'; break;
-        default: result += char;
-      }
-    }
-    result += '"';
-    
+    // Native escaping handles quotes, backslashes and every control character.
+    const result = JSON.stringify(str);
     this.addToCache(str, result);
     return result;
   }
@@ -92,14 +77,14 @@ export class FastJSON {
     const priorityFields = ['level', 'time', 'msg', 'name', 'hostname', 'pid'];
     
     for (const field of priorityFields) {
-      if (field in obj && obj[field] !== undefined) {
+      if (Object.prototype.hasOwnProperty.call(obj, field) && obj[field] !== undefined) {
         const val = obj[field];
         // Skip functions and symbols
         if (typeof val === 'function' || typeof val === 'symbol') {
           continue;
         }
         if (!first) result += ',';
-        result += `"${field}":${this.stringify(val)}`;
+        result += `${JSON.stringify(field)}:${this.stringify(val)}`;
         first = false;
       }
     }
@@ -113,7 +98,7 @@ export class FastJSON {
           continue;
         }
         if (!first) result += ',';
-        result += `"${key}":${this.stringify(val)}`;
+        result += `${JSON.stringify(key)}:${this.stringify(val)}`;
         first = false;
       }
     }

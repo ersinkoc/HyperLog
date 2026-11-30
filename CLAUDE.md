@@ -4,19 +4,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-HyperLog is an ultra-fast, zero-dependency Node.js logger with advanced features. The project is written in TypeScript and provides multiple transports, formatters, and middleware integrations for production use.
+HyperLog is a fast, zero-dependency Node.js logger with advanced features. The project is written in TypeScript and provides multiple transports, formatters, and middleware integrations for production use.
 
 ## Common Commands
 
 ### Development
 - **Build**: `npm run build` - Compiles TypeScript to JavaScript in the `dist/` directory
-- **Test**: `npm test` - Runs Jest tests with coverage (must maintain 90% threshold)
+- **Test**: `npm test` (once) / `npm run test:coverage` (enforced thresholds in jest.config.js)
 - **Test specific file**: `npm test -- tests/core.test.ts`
-- **Lint**: `npm run lint` - Runs ESLint on all TypeScript files in `src/`
-- **Benchmarks**: `npm run bench` - Runs performance benchmarks
+- **Typecheck**: `npm run typecheck` - src and tests (tsconfig.test.json)
+- **Lint**: `npm run lint` - ESLint on `src` and `tests`, zero warnings
+- **Package check**: `npm run test:package` - packs, installs and smoke-tests the archive (tests/package)
+- **Benchmarks**: `npm run bench` - builds, then runs benchmarks/index.js
 
 ### Pre-publish
-- **Full validation**: `npm run prepublishOnly` - Builds and tests before publishing
+- **Full validation**: `npm run prepublishOnly` - check (lint, typecheck, coverage) + build + package check
+- Publishing happens through `.github/workflows/publish.yml` (manual dispatch)
 
 ## Architecture
 
@@ -47,25 +50,27 @@ HyperLog is an ultra-fast, zero-dependency Node.js logger with advanced features
 
 ### Key Design Patterns
 
-- **Zero Dependencies**: All functionality implemented from scratch for maximum performance
-- **Object Pooling**: Reuses log entry objects to reduce GC pressure
-- **Async Context**: Uses AsyncLocalStorage for context propagation
-- **Non-blocking I/O**: All write operations are async to prevent blocking
-- **Modular Architecture**: Transports, formatters, and utilities are pluggable
+- **Zero Dependencies**: All functionality implemented from scratch
+- **Async Context**: Uses AsyncLocalStorage for context propagation (shared with child loggers)
+- **Shared child state**: Child loggers share transports, sampler, rate limiter and metrics with the parent
+- **Safe serialization**: `SafeStringify.normalize` never throws (cycles, BigInt, throwing getters, depth limit)
+- **No caller mutation**: redaction (`core/redactor.ts`) and body sanitizing copy instead of mutating
+- **Durable file writes**: FileTransport buffers lines and writes with `fs.writeSync`; a single
+  process `exit` listener (`utils/exit-hooks.ts`) flushes all open file transports
+- **No keep-alive handles**: every timer/socket created by the library is `unref()`ed
 
 ### Performance Considerations
 
-- The codebase is heavily optimized for throughput (1M+ logs/sec)
-- Uses object pooling and ring buffers to minimize allocations
-- Implements sampling and rate limiting for production use
-- Fast JSON serialization with custom implementation
-- Async write queues prevent blocking on I/O
+- ~1-1.9M logs/sec with JSON formatting on a modern machine (`npm run bench`)
+- Sampling and rate limiting are checked before an entry is built
+- `RingBuffer`, `ObjectPool`, `FastJSON` and `AsyncWriteQueue` are exported utilities; the logger itself does not use them
 
 ## Testing
 
 - Tests are in the `tests/` directory with `.test.ts` extension
-- Jest with ts-jest for TypeScript support
-- 90% coverage threshold enforced
+- Jest with ts-jest (tsconfig.test.json)
+- Coverage thresholds enforced (not below the 1.0.0 baseline)
+- `tests/hardening.test.ts`, `tests/file-transport.test.ts`: regression tests for 1.1.0 fixes
 - Run specific test: `npm test -- tests/logger.test.ts`
 
 ## TypeScript Configuration
@@ -73,5 +78,4 @@ HyperLog is an ultra-fast, zero-dependency Node.js logger with advanced features
 - Target: ES2020
 - Module: CommonJS
 - Strict mode enabled
-- Source maps and declarations generated
-- Incremental compilation enabled
+- Declarations generated (no source maps: `src` is not published)

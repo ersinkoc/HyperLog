@@ -1,8 +1,11 @@
+import type { MetricsSnapshot } from '../utils/metrics-aggregator';
+
 export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';
 
 export interface LogEntry {
   level: LogLevel;
-  time: number;
+  /** Milliseconds since the epoch. Absent when the logger was created with `timestamp: false`. */
+  time?: number;
   msg?: string;
   err?: Error;
   hostname?: string;
@@ -19,12 +22,21 @@ export interface LoggerOptions {
   pid?: boolean;
   transports?: Transport[];
   context?: Record<string, any>;
+  /**
+   * Fields to replace with `"[REDACTED]"`. A plain name (`'password'`) matches that
+   * key at any depth; a dotted path (`'user.credentials.token'`, `'users.*.email'`)
+   * matches from the root of the entry, where `*` matches any key or array index.
+   * The caller's objects are never modified.
+   */
   redact?: string[];
   filter?: (entry: LogEntry) => boolean;
   sampling?: {
     enabled: boolean;
     rate: number;
+    /** Adjust the rate automatically to keep roughly `targetPerSecond` logs/sec. */
     adaptive?: boolean;
+    /** Target throughput for adaptive sampling (default 1000 logs/sec). */
+    targetPerSecond?: number;
   };
   rateLimit?: {
     enabled: boolean;
@@ -33,7 +45,13 @@ export interface LoggerOptions {
   };
   metrics?: {
     enabled: boolean;
+    /** Interval (ms) at which `onReport` receives a snapshot. Default 60000. */
     interval?: number;
+    /**
+     * Called every `interval` ms with a snapshot of the metrics collected since the
+     * previous snapshot. Without it no timer is started.
+     */
+    onReport?: (snapshot: MetricsSnapshot) => void;
   };
 }
 
@@ -42,6 +60,10 @@ export interface Transport {
   level?: LogLevel;
   format?: 'json' | 'pretty' | 'logfmt' | 'csv' | ((entry: LogEntry) => string);
   write(entry: LogEntry): void | Promise<void>;
+  /** Writes out anything the transport has buffered, waiting for it to be delivered. */
+  flush?(): void | Promise<void>;
+  /** Synchronously writes out buffered data; used on process exit. */
+  flushSync?(): void;
   close?(): void | Promise<void>;
 }
 

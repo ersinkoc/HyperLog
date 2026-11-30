@@ -32,20 +32,21 @@ const logger = hyperlog.create({
 
 ```typescript
 interface LoggerOptions {
-  level?: LogLevel;                    // Minimum log level (default: 'info')
+  level?: LogLevel;                    // Minimum log level (default: 'info'); invalid names throw
   name?: string;                       // Logger name
   pretty?: boolean;                    // Pretty print (default: NODE_ENV === 'development')
-  timestamp?: boolean;                 // Include timestamp (default: true)
+  timestamp?: boolean;                 // Include `time` (default: true; false omits the field)
   hostname?: boolean;                  // Include hostname (default: false)
   pid?: boolean;                       // Include process ID (default: false)
   transports?: Transport[];            // Log transports (default: ConsoleTransport)
   context?: Record<string, any>;       // Default context
-  redact?: string[];                   // Fields to redact
+  redact?: string[];                   // Keys ('password', any depth) or paths ('user.token', 'users.*.email')
   filter?: (entry: LogEntry) => boolean; // Custom filter function
   sampling?: {                         // Log sampling configuration
     enabled: boolean;
     rate: number;                      // 0-1 (e.g., 0.1 = 10%)
-    adaptive?: boolean;
+    adaptive?: boolean;                // Adjust the rate to stay near targetPerSecond
+    targetPerSecond?: number;          // Adaptive target (default: 1000 logs/sec)
   };
   rateLimit?: {                        // Rate limiting configuration
     enabled: boolean;
@@ -54,7 +55,8 @@ interface LoggerOptions {
   };
   metrics?: {                          // Metrics collection
     enabled: boolean;
-    interval?: number;                 // Report interval in ms
+    interval?: number;                 // onReport interval in ms (default: 60000)
+    onReport?: (snapshot: MetricsSnapshot) => void; // Called every interval; no timer without it
   };
 }
 ```
@@ -132,25 +134,39 @@ timer.done({ operation: 'database-query' }, 'Query completed');
 
 #### `logger.close(): Promise<void>`
 
-Closes all transports and cleans up resources.
+Flushes and closes all transports (shared with child loggers) and stops the metrics timer.
 
 ```typescript
 await logger.close();
 ```
 
+#### `logger.flush(): Promise<void>` / `logger.flushSync(): void`
+
+`flush()` waits until every transport has written out its buffer (file lines on disk,
+HTTP batches sent). `flushSync()` synchronously writes buffered file lines; use it in a
+signal handler before calling `process.exit()`.
+
+#### `logger.isLevelEnabled(level): boolean` / `logger.getLevel(): LogLevel`
+
 #### `logger.getMetrics(): MetricsSnapshot | null`
 
-Returns current metrics snapshot (if metrics are enabled).
+Returns the metrics collected since the previous snapshot (each call resets the
+counters), or `null` when metrics are disabled.
 
 ```typescript
 const metrics = logger.getMetrics();
-console.log(metrics.counts.total); // Total logs
-console.log(metrics.throughput.current); // Current logs/sec
+if (metrics) {
+  console.log(metrics.counts.total); // Logs since the previous snapshot
+  console.log(metrics.throughput.current); // Current logs/sec
+}
 ```
 
 ## Child Loggers
 
 ### `logger.child(context: Record<string, any>): Logger`
+
+Children share the parent's transports, `withContext()` context, sampler, rate limiter
+and metrics. Their level starts at the parent's level and can be changed independently.
 
 Creates a child logger with additional context.
 
@@ -197,21 +213,29 @@ new ConsoleTransport({
 
 ### FileTransport
 
-Writes logs to files with rotation support.
+Appends logs to a file with size- and date-based rotation.
 
 ```typescript
 new FileTransport({
   level?: LogLevel;
-  filename: string;           // Log file path
-  maxSize?: string;           // Max file size (e.g., '10MB')
-  maxFiles?: number | string; // Max files to keep
-  compress?: boolean;         // Compress rotated files
-  bufferSize?: number;        // Write buffer size
-  flushInterval?: number;     // Flush interval in ms
-  datePattern?: string;       // Date pattern for rotation
-  format?: 'json' | Function; // Output format
+  filename: string;           // Log file path (directory is created; open errors throw)
+  maxSize?: string;           // Rotate before exceeding this size (e.g. '10MB', '500KB')
+  maxFiles?: number | string; // Rotated files to keep (active file not counted), or an age like '14d'
+  compress?: boolean;         // Gzip rotated files
+  bufferSize?: number;        // Characters buffered before writing (default 4096)
+  flushInterval?: number;     // Write buffered lines at least this often in ms (default 1000; 0 = off)
+  datePattern?: string;       // 'YYYY-MM-DD' -> app-2024-01-31.log (tokens YYYY, MM, DD, HH)
+  format?: 'json' | ((entry) => string | null); // null skips the entry
+  onError?: (err: Error) => void; // Write/rotation/compression errors (default: console.error)
 })
 ```
+
+Lines are buffered in memory and written with synchronous `fs.writeSync` calls when the
+buffer fills, on the flush timer, on `flush()`/`close()` and when the process exits
+(also after `process.exit()` and uncaught exceptions), so buffered lines are not lost.
+Rotation happens between lines: a line is never split across files. Cleanup only
+touches files named like the ones the transport creates (`app.1.log`, `app.1.log.gz`,
+`app-2024-01-31.log`, ...).
 
 ### StreamTransport
 
@@ -221,9 +245,11 @@ Writes logs to any Node.js writable stream.
 new StreamTransport({
   level?: LogLevel;
   stream: NodeJS.WritableStream;
-  format?: 'json' | Function;
+  format?: 'json' | ((entry) => string);
 })
 ```
+
+`close()` ends the stream, except `process.stdout`/`process.stderr`.
 
 ### HTTPTransport
 
@@ -246,6 +272,12 @@ new HTTPTransport({
 })
 ```
 
+Entries are serialized when written and POSTed as `{"logs": [...]}`. Custom headers are
+added to `Content-Type: application/json`. Pending batches are sent when full, on the
+timer, on `flush()`/`close()` and when the event loop empties (`beforeExit`); they cannot
+be sent after `process.exit()`, so `await logger.close()` before exiting explicitly. The
+timer does not keep the process alive.
+
 ### SyslogTransport
 
 Sends logs to syslog server.
@@ -255,12 +287,15 @@ new SyslogTransport({
   level?: LogLevel;
   host?: string;              // Syslog host
   port?: number;              // Syslog port
-  protocol?: 'udp4' | 'udp6';
+  protocol?: 'udp4' | 'udp6'; // 'tcp' is not implemented and falls back to udp4
   facility?: number;          // Syslog facility
   tag?: string;               // Application tag
   rfc3164?: boolean;          // Use RFC3164 format
 })
 ```
+
+Control characters in messages are escaped so a message stays on one line. The socket
+does not keep the process alive.
 
 ## Formatters
 
@@ -341,11 +376,12 @@ Collect metrics about logging performance.
 const logger = hyperlog.create({
   metrics: {
     enabled: true,
-    interval: 10000  // Report every 10 seconds
+    interval: 10000,  // Report every 10 seconds...
+    onReport: snapshot => console.log(snapshot.counts.total) // ...to this callback
   }
 });
 
-// Get metrics
+// Or poll: returns what was collected since the previous snapshot
 const metrics = logger.getMetrics();
 ```
 
@@ -404,7 +440,7 @@ const serialized = serializer.serialize(error);
 ```typescript
 interface LogEntry {
   level: LogLevel;
-  time: number;
+  time?: number;     // absent with timestamp: false
   msg?: string;
   err?: Error;
   hostname?: string;
@@ -421,6 +457,8 @@ interface Transport {
   level?: LogLevel;
   format?: 'json' | 'pretty' | 'logfmt' | 'csv' | ((entry: LogEntry) => string);
   write(entry: LogEntry): void | Promise<void>;
+  flush?(): void | Promise<void>;
+  flushSync?(): void;
   close?(): void | Promise<void>;
 }
 ```

@@ -1,7 +1,4 @@
 import { Logger } from '../src/core/logger';
-import { Sampler } from '../src/utils/sampler';
-import { RateLimiter } from '../src/utils/rate-limiter';
-import { MetricsAggregator } from '../src/utils/metrics-aggregator';
 
 describe('Logger Advanced Features', () => {
   let logs: any[];
@@ -90,8 +87,8 @@ describe('Logger Advanced Features', () => {
       logger.error(new Error('Test error'));
       logger.warn('Test warning');
 
-      if (logger.getMetrics) {
-        const metrics = logger.getMetrics();
+      {
+        const metrics = logger.getMetrics()!;
         expect(metrics.counts.total).toBe(3);
         expect(metrics.counts.byLevel.info).toBe(1);
         expect(metrics.counts.byLevel.error).toBe(1);
@@ -126,15 +123,15 @@ describe('Logger Advanced Features', () => {
     });
 
     it('should remove transport', () => {
-      const transport = logger['transports'][0];
+      const transport = logger['shared'].transports[0];
       logger.addTransport({
         type: 'test2',
         write: () => {}
       });
       
-      expect(logger['transports'].length).toBe(2);
+      expect(logger['shared'].transports.length).toBe(2);
       logger.removeTransport(transport);
-      expect(logger['transports'].length).toBe(1);
+      expect(logger['shared'].transports.length).toBe(1);
     });
 
     it('should handle missing transport', () => {
@@ -211,8 +208,8 @@ describe('Logger Advanced Features', () => {
       });
       
       // Manually set the aggregator to test the functionality
-      (logger as any).metricsAggregator = metricsAggregator;
-      (logger as any).rateLimiter = rateLimiter;
+      (logger as any).shared.metricsAggregator = metricsAggregator;
+      (logger as any).shared.rateLimiter = rateLimiter;
       
       // This should trigger rate limiting (line 129)
       logger.info('Rate limited message');
@@ -290,7 +287,7 @@ describe('Logger Advanced Features', () => {
         }]
       });
       
-      expect((logger as any).sampler).toBeDefined();
+      expect((logger as any).shared.sampler).toBeDefined();
     });
 
     it('should initialize rate limiting when enabled', () => {
@@ -308,7 +305,7 @@ describe('Logger Advanced Features', () => {
         }]
       });
       
-      expect((logger as any).rateLimiter).toBeDefined();
+      expect((logger as any).shared.rateLimiter).toBeDefined();
     });
 
     it('should handle metrics initialization', async () => {
@@ -325,7 +322,7 @@ describe('Logger Advanced Features', () => {
         }]
       });
       
-      expect((logger as any).metricsAggregator).toBeDefined();
+      expect((logger as any).shared.metricsAggregator).toBeDefined();
       
       logger.info('test');
       
@@ -372,8 +369,8 @@ describe('Logger Advanced Features', () => {
       });
 
       // Manually set sampler and metrics to test lines 119-123
-      (logger as any).sampler = sampler;
-      (logger as any).metricsAggregator = metricsAggregator;
+      (logger as any).shared.sampler = sampler;
+      (logger as any).shared.metricsAggregator = metricsAggregator;
 
       logger.info('sampled message');
 
@@ -513,7 +510,7 @@ describe('Logger Advanced Features', () => {
       expect(logs).toHaveLength(0);
       
       // Verify metrics aggregator exists
-      expect((logger as any).metricsAggregator).toBeDefined();
+      expect((logger as any).shared.metricsAggregator).toBeDefined();
     });
 
     it('should handle error with message field assignment', () => {

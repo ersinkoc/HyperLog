@@ -44,7 +44,7 @@ describe('Middleware', () => {
       
       const res = {
         statusCode: 200,
-        on: (event: string, handler: Function) => {
+        on: (event: string, handler: (...args: any[]) => any) => {
           if (event === 'finish') {
             handler();
             expect(logs.length).toBeGreaterThan(0);
@@ -109,7 +109,7 @@ describe('Middleware', () => {
       const middleware = expressLogger({ logger });
       
       let sendCalled = false;
-      const originalSend = function(this: any, data: any) {
+      const originalSend = function(this: any, _data: any) {
         sendCalled = true;
         return this;
       };
@@ -221,13 +221,13 @@ describe('Middleware', () => {
         query: {}
       } as Request;
       
-      let finishHandler: Function;
+      let finishHandler: (...args: any[]) => any;
       const res = {
         statusCode: 200,
-        json: function(data: any) {
+        json: function(this: any, _data: any) {
           return this;
         },
-        on: (event: string, handler: Function) => {
+        on: (event: string, handler: (...args: any[]) => any) => {
           if (event === 'finish') {
             finishHandler = handler;
           }
@@ -260,9 +260,9 @@ describe('Middleware', () => {
         query: {}
       } as Request;
       
-      let errorHandler: Function | null = null;
+      let errorHandler: ((...args: any[]) => any) | null = null;
       const res = {
-        on: (event: string, handler: Function) => {
+        on: (event: string, handler: (...args: any[]) => any) => {
           if (event === 'error') {
             errorHandler = handler;
           }
@@ -302,10 +302,10 @@ describe('Middleware', () => {
           query: {}
         } as Request;
         
-        let finishHandler: Function;
+        let finishHandler: (...args: any[]) => any;
         const res = {
           statusCode: testCase.statusCode,
-          on: (event: string, handler: Function) => {
+          on: (event: string, handler: (...args: any[]) => any) => {
             if (event === 'finish') {
               finishHandler = handler;
             }
@@ -359,10 +359,10 @@ describe('Middleware', () => {
         user: { id: 'user123' }
       } as any;
       
-      let finishHandler: Function | null = null;
+      let finishHandler: ((...args: any[]) => any) | null = null;
       const res = {
         statusCode: 200,
-        on: (event: string, handler: Function) => {
+        on: (event: string, handler: (...args: any[]) => any) => {
           if (event === 'finish') {
             finishHandler = handler;
           }
@@ -566,9 +566,9 @@ describe('Middleware', () => {
     it('should register hooks', async () => {
       const plugin = fastifyLogger({ logger });
       
-      const hooks: Record<string, Function[]> = {};
+      const hooks: Record<string, Array<(...args: any[]) => any>> = {};
       const fastify = {
-        addHook: (name: string, handler: Function) => {
+        addHook: (name: string, handler: (...args: any[]) => any) => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
@@ -599,7 +599,7 @@ describe('Middleware', () => {
       } as FastifyReply;
       
       const fastify = {
-        addHook: async (name: string, handler: Function) => {
+        addHook: async (name: string, handler: (...args: any[]) => any) => {
           if (name === 'onRequest') {
             await handler(request, reply);
           }
@@ -634,7 +634,7 @@ describe('Middleware', () => {
       } as FastifyReply;
       
       const fastify = {
-        addHook: async (name: string, handler: Function) => {
+        addHook: async (name: string, handler: (...args: any[]) => any) => {
           if (name === 'onRequest') {
             await handler(request, reply);
           }
@@ -668,7 +668,7 @@ describe('Middleware', () => {
       } as FastifyReply;
       
       const fastify = {
-        addHook: async (name: string, handler: Function) => {
+        addHook: async (name: string, handler: (...args: any[]) => any) => {
           if (name === 'onRequest') {
             await handler(request, reply);
           }
@@ -703,9 +703,9 @@ describe('Middleware', () => {
       
       const reply = {} as any;
       
-      const hooks: Record<string, Function[]> = {};
+      const hooks: Record<string, Array<(...args: any[]) => any>> = {};
       const fastify = {
-        addHook: (name: string, handler: Function) => {
+        addHook: (name: string, handler: (...args: any[]) => any) => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
@@ -745,9 +745,9 @@ describe('Middleware', () => {
       
       const reply = {} as any;
       
-      const hooks: Record<string, Function[]> = {};
+      const hooks: Record<string, Array<(...args: any[]) => any>> = {};
       const fastify = {
-        addHook: (name: string, handler: Function) => {
+        addHook: (name: string, handler: (...args: any[]) => any) => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
@@ -762,7 +762,7 @@ describe('Middleware', () => {
     it('should log response with custom props', async () => {
       const plugin = fastifyLogger({ 
         logger,
-        customProps: (req, res) => ({ userId: (req as any).userId })
+        customProps: (req) => ({ userId: (req as any).userId })
       });
       
       const request = {
@@ -780,9 +780,9 @@ describe('Middleware', () => {
         logger: logger.child({ requestId: 'req-123' })
       } as any;
       
-      const hooks: Record<string, Function[]> = {};
+      const hooks: Record<string, Array<(...args: any[]) => any>> = {};
       const fastify = {
-        addHook: (name: string, handler: Function) => {
+        addHook: (name: string, handler: (...args: any[]) => any) => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
@@ -833,9 +833,9 @@ describe('Middleware', () => {
           header: () => {}
         } as any;
         
-        const hooks: Record<string, Function[]> = {};
+        const hooks: Record<string, Array<(...args: any[]) => any>> = {};
         const fastify = {
-          addHook: (name: string, handler: Function) => {
+          addHook: (name: string, handler: (...args: any[]) => any) => {
             if (!hooks[name]) hooks[name] = [];
             hooks[name].push(handler);
           }
@@ -869,9 +869,9 @@ describe('Middleware', () => {
         statusCode: 500
       } as any;
       
-      const hooks: Record<string, Function[]> = {};
+      const hooks: Record<string, Array<(...args: any[]) => any>> = {};
       const fastify = {
-        addHook: (name: string, handler: Function) => {
+        addHook: (name: string, handler: (...args: any[]) => any) => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
@@ -893,9 +893,9 @@ describe('Middleware', () => {
       const request = {} as any; // No log property
       const reply = { statusCode: 500 } as any;
       
-      const hooks: Record<string, Function[]> = {};
+      const hooks: Record<string, Array<(...args: any[]) => any>> = {};
       const fastify = {
-        addHook: (name: string, handler: Function) => {
+        addHook: (name: string, handler: (...args: any[]) => any) => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
@@ -914,9 +914,9 @@ describe('Middleware', () => {
       const request = {} as any;
       const reply = { statusCode: 200 } as any; // No logger or startTime
       
-      const hooks: Record<string, Function[]> = {};
+      const hooks: Record<string, Array<(...args: any[]) => any>> = {};
       const fastify = {
-        addHook: (name: string, handler: Function) => {
+        addHook: (name: string, handler: (...args: any[]) => any) => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
@@ -956,9 +956,9 @@ describe('Middleware', () => {
       
       const reply = {} as any;
       
-      const hooks: Record<string, Function[]> = {};
+      const hooks: Record<string, Array<(...args: any[]) => any>> = {};
       const fastify = {
-        addHook: (name: string, handler: Function) => {
+        addHook: (name: string, handler: (...args: any[]) => any) => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
@@ -998,9 +998,9 @@ describe('Middleware', () => {
         
         const reply = {} as any;
         
-        const hooks: Record<string, Function[]> = {};
+        const hooks: Record<string, Array<(...args: any[]) => any>> = {};
         const fastify = {
-          addHook: (name: string, handler: Function) => {
+          addHook: (name: string, handler: (...args: any[]) => any) => {
             if (!hooks[name]) hooks[name] = [];
             hooks[name].push(handler);
           }

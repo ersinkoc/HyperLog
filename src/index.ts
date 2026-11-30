@@ -1,5 +1,15 @@
 import { Logger } from './core/logger';
 import { LoggerOptions } from './core/types';
+import { ConsoleTransport } from './transports/console';
+import { FileTransport } from './transports/file';
+import { StreamTransport } from './transports/stream';
+import { HTTPTransport } from './transports/http';
+import { SyslogTransport, SYSLOG_FACILITY } from './transports/syslog';
+import { JSONFormatter } from './formatters/json';
+import { PrettyFormatter } from './formatters/pretty';
+import { LogfmtFormatter } from './formatters/logfmt';
+import { CSVFormatter } from './formatters/csv';
+import { expressLogger, fastifyLogger } from './middleware';
 
 // Core exports
 export { Logger } from './core/logger';
@@ -7,34 +17,35 @@ export * from './core/types';
 export * from './core/levels';
 
 // Transport exports
-export { ConsoleTransport } from './transports/console';
-export { FileTransport } from './transports/file';
-export { StreamTransport } from './transports/stream';
-export { HTTPTransport } from './transports/http';
-export { SyslogTransport, SYSLOG_FACILITY } from './transports/syslog';
+export { ConsoleTransport, ConsoleTransportOptions } from './transports/console';
+export { FileTransport, FileTransportOptions } from './transports/file';
+export { StreamTransport, StreamTransportOptions } from './transports/stream';
+export { HTTPTransport, HTTPTransportOptions } from './transports/http';
+export { SyslogTransport, SyslogTransportOptions, SYSLOG_FACILITY } from './transports/syslog';
 
 // Formatter exports
-export { JSONFormatter } from './formatters/json';
-export { PrettyFormatter } from './formatters/pretty';
+export { JSONFormatter, JSONFormatterOptions } from './formatters/json';
+export { PrettyFormatter, PrettyFormatterOptions } from './formatters/pretty';
 export { LogfmtFormatter } from './formatters/logfmt';
-export { CSVFormatter } from './formatters/csv';
+export { CSVFormatter, CSVFormatterOptions } from './formatters/csv';
 
 // Utility exports
-export { SafeStringify } from './utils/safe-stringify';
+export { SafeStringify, SafeStringifyOptions } from './utils/safe-stringify';
 export { ErrorSerializer } from './utils/error-serializer';
+export { escapeControlChars } from './utils/sanitize';
 export { RingBuffer } from './utils/ring-buffer';
 export { ObjectPool, PoolableLogEntry } from './utils/object-pool';
 export { FastJSON } from './utils/fast-json';
 export { AsyncWriteQueue } from './utils/async-write-queue';
 export { Sampler, AdaptiveSampler } from './utils/sampler';
 export { RateLimiter, SlidingWindowRateLimiter } from './utils/rate-limiter';
-export { MetricsAggregator } from './utils/metrics-aggregator';
+export { MetricsAggregator, MetricsSnapshot } from './utils/metrics-aggregator';
 
 // Rotation exports
-export { FileRotator } from './rotation/file-rotator';
+export { FileRotator, FileRotatorOptions } from './rotation/file-rotator';
 
 // Middleware exports
-export { expressLogger, fastifyLogger } from './middleware';
+export { expressLogger, fastifyLogger, ExpressLoggerOptions, FastifyLoggerOptions } from './middleware';
 
 /**
  * Creates a new HyperLog logger instance with the specified options.
@@ -58,10 +69,22 @@ export function create(options?: LoggerOptions): Logger {
   return new Logger(options);
 }
 
-// Default export
+// Default export: everything the README uses as `hyperlog.<name>`.
 const hyperlog = {
   create,
-  Logger
+  Logger,
+  ConsoleTransport,
+  FileTransport,
+  StreamTransport,
+  HTTPTransport,
+  SyslogTransport,
+  SYSLOG_FACILITY,
+  JSONFormatter,
+  PrettyFormatter,
+  LogfmtFormatter,
+  CSVFormatter,
+  expressLogger,
+  fastifyLogger
 };
 
 export default hyperlog;

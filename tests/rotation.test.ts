@@ -104,8 +104,9 @@ describe('FileRotator', () => {
         maxFiles: '7d'
       });
       
+      // Age-based values are handled by cleanup() directly; as a count they parse to N
       const parsed = (rotator as any).parseMaxFiles('7d');
-      expect(parsed).toBe(7 * 24); // 7 days * 24 hours
+      expect(parsed).toBe(7);
     });
 
     it('should parse max files as numeric string', () => {
@@ -160,11 +161,7 @@ describe('FileRotator', () => {
       expect(fs.existsSync(testFile + '.1')).toBe(false);
     });
 
-    it('should handle compression errors', async () => {
-      // Mock console.error to suppress output
-      const originalError = console.error;
-      console.error = jest.fn();
-      
+    it('should report compression errors to the caller (not swallow them)', async () => {
       const rotator = new FileRotator({
         filename: testFile,
         compress: true
@@ -177,14 +174,9 @@ describe('FileRotator', () => {
       const mockError = new Error('Compression failed');
       jest.spyOn(rotator as any, 'compressFile').mockRejectedValue(mockError);
       
-      // Should not throw
-      await expect(rotator.rotate()).resolves.not.toThrow();
-      
-      // Verify console.error was called
-      expect(console.error).toHaveBeenCalledWith('Rotation error:', mockError);
-      
-      // Restore console.error
-      console.error = originalError;
+      await expect(rotator.rotate()).rejects.toThrow('Compression failed');
+      // The rotated file is kept uncompressed: no data is lost
+      expect(fs.existsSync(path.join(testDir, 'test.1.log'))).toBe(true);
     });
   });
 
