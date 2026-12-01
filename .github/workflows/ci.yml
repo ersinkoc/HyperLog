@@ -27,6 +27,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      # The middleware tests drive real Fastify 5 (dev-only), which needs Node >= 20;
+      # on 18.x the published package is still proven by build + test:package.
       - run: npm run test:coverage
+        if: matrix.node-version != '18.x'
       - run: npm run build
       - run: npm run test:package
