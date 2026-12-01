@@ -1,9 +1,9 @@
 // Control characters (C0 except tab, DEL and C1). Raw newlines let a logged value
 // forge extra log lines in line-oriented formats, and ESC sequences let it drive the
 // terminal that displays the log.
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
 const CONTROL_CHARS = /[\u0000-\u0008\u000a-\u001f\u007f-\u009f]/g;
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
 const HAS_CONTROL_CHARS = /[\u0000-\u0008\u000a-\u001f\u007f-\u009f]/;
 
 const NAMED_ESCAPES: Record<string, string> = {

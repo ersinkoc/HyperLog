@@ -84,14 +84,14 @@ export class LogfmtFormatter implements Formatter {
   
   private formatKey(key: string): string {
     // logfmt keys cannot contain spaces, quotes, '=' or control characters
-    // eslint-disable-next-line no-control-regex
+    // eslint-disable-next-line no-control-regex -- matching control characters is the point
     const safe = key.replace(/[\s"=\u0000-\u001f\u007f-\u009f]/g, '_');
     return safe === '' ? '_' : safe;
   }
 
   private escapeString(str: string): string {
     // Check if string needs quoting (whitespace, quotes, '=', backslashes, control chars)
-    // eslint-disable-next-line no-control-regex
+    // eslint-disable-next-line no-control-regex -- matching control characters is the point
     if (str !== '' && !/[\s"=\\\u0000-\u001f\u007f-\u009f]/.test(str)) {
       return str;
     }

@@ -88,7 +88,7 @@ describe('Transports', () => {
       
       const output = mockStream.data[0];
       // Should contain ANSI color codes
-      expect(output).toMatch(/\u001b\[\d+m/); // eslint-disable-line no-control-regex
+      expect(output).toMatch(/\u001b\[\d+m/); // eslint-disable-line no-control-regex -- asserts on the ESC of ANSI codes
     });
 
     it('should handle close method', () => {
