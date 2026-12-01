@@ -1,7 +1,7 @@
 import { request as httpRequest } from 'http';
 import { request as httpsRequest } from 'https';
 import { URL } from 'url';
-import { Transport, LogEntry, LogLevel } from '../core/types';
+import { type Transport, type LogEntry, type LogLevel } from '../core/types';
 import { safeStringify } from '../utils/safe-stringify';
 import { registerBeforeExitFlush, unregisterBeforeExitFlush } from '../utils/exit-hooks';
 
@@ -67,13 +67,14 @@ export class HTTPTransport implements Transport {
     this.batch.push(safeStringify.stringify(entry));
     
     if (this.batch.length >= (this.options.batchSize || 100)) {
-      this.flush();
+      // flush() never rejects: sendWithRetry reports failures itself
+      void this.flush();
     }
   }
 
   private startFlushTimer(): void {
     this.flushTimer = setInterval(() => {
-      this.flush();
+      void this.flush();
     }, this.options.flushInterval || 5000);
     // A pending batch is still sent on natural exit (beforeExit), so the timer
     // itself must not keep the process alive.

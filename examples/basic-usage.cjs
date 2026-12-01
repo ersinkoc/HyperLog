@@ -1,4 +1,4 @@
-const hyperlog = require('../dist');
+const hyperlog = require('../dist/index.cjs');
 
 // Create a basic logger
 const logger = hyperlog.create({

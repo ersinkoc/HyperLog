@@ -1,6 +1,6 @@
-import { createSocket, Socket } from 'dgram';
+import { createSocket, type Socket } from 'dgram';
 import { hostname } from 'os';
-import { Transport, LogEntry, LogLevel } from '../core/types';
+import { type Transport, type LogEntry, type LogLevel } from '../core/types';
 import { safeStringify } from '../utils/safe-stringify';
 import { escapeControlChars } from '../utils/sanitize';
 
@@ -160,7 +160,6 @@ export class SyslogTransport implements Transport {
   }
 
   private formatStructuredData(entry: LogEntry): string {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { level: _, time: __, msg: ___, err, hostname: ____, pid: _____, name: ______, ...meta } = entry;
     
     if (Object.keys(meta).length === 0 && !err) {
@@ -184,7 +183,8 @@ export class SyslogTransport implements Transport {
         `message="${this.escapeSDParam(err.message || '')}"`
       ];
       if ('code' in err && err.code) {
-        errorParams.push(`code="${this.escapeSDParam(String((err as any).code))}"`);
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string -- Node.js error codes are strings or numbers
+        errorParams.push(`code="${this.escapeSDParam(String(err.code))}"`);
       }
       elements.push(`[error@32473 ${errorParams.join(' ')}]`);
     }
@@ -192,8 +192,8 @@ export class SyslogTransport implements Transport {
     return elements.join('');
   }
 
-  private stringValue(value: any): string {
-    const normalized = safeStringify.normalize(value);
+  private stringValue(value: unknown): string {
+    const normalized: unknown = safeStringify.normalize(value);
     return typeof normalized === 'object' && normalized !== null ? JSON.stringify(normalized) : String(normalized);
   }
 
@@ -219,7 +219,6 @@ export class SyslogTransport implements Transport {
       return escapeControlChars(String(entry.msg));
     }
     
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { level: _, time: __, hostname: ___, pid: ____, name: _____, err, ...meta } = entry;
     
     if (err) {

@@ -1,7 +1,7 @@
 // Throughput benchmark. Run `npm run build` first, then `npm run bench`.
 // Numbers depend heavily on the machine and Node.js version; README figures are
 // from this script.
-const { Logger, FileTransport, JSONFormatter } = require(process.env.HYPERLOG_DIST || '../dist');
+const { Logger, FileTransport, JSONFormatter } = require(process.env.HYPERLOG_DIST || '../dist/index.cjs');
 const { mkdtempSync, rmSync, statSync } = require('fs');
 const { tmpdir } = require('os');
 const { join } = require('path');

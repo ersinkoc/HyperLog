@@ -1,4 +1,4 @@
-const { create } = require('../dist');
+const { create } = require('../dist/index.cjs');
 
 // Create logger with pretty printing
 const logger = create({

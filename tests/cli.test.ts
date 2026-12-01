@@ -34,8 +34,7 @@ describe('CLI', () => {
     expect((await cli(['--help'])).text).toContain('Usage: hyperlog <command>');
     expect((await cli([])).text).toContain('Commands:');
     const version = await cli(['--version']);
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    expect(version.text).toBe(require('../package.json').version);
+    expect(version.text).toBe(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
     const unknown = await cli(['frobnicate\u001b']);
     expect(unknown.code).toBe(1);
     expect(unknown.err[0]).toBe('Unknown command: frobnicate\\u001b');

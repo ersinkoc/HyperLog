@@ -1,4 +1,4 @@
-import { LogEntry, LogLevel } from '../core/types';
+import { type LogEntry, type LogLevel } from '../core/types';
 
 export interface MetricsSnapshot {
   timestamp: number;
@@ -103,7 +103,7 @@ export class MetricsAggregator {
   private currentThroughput(now: number): number {
     const cutoff = now - 1000;
     const window = this.throughputWindow;
-    while (this.throughputHead < window.length && window[this.throughputHead] <= cutoff) {
+    while (this.throughputHead < window.length && window[this.throughputHead]! <= cutoff) {
       this.throughputHead++;
     }
     if (this.throughputHead > 1024 && this.throughputHead * 2 > window.length) {
@@ -192,7 +192,7 @@ export class MetricsAggregator {
 
   private percentile(sorted: number[], p: number): number {
     const index = Math.ceil(sorted.length * p) - 1;
-    return sorted[Math.max(0, index)];
+    return sorted[Math.max(0, index)]!;
   }
 
   // Export metrics in Prometheus format

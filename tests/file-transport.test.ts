@@ -8,9 +8,12 @@ import { FileTransport } from '../src/transports/file';
 import { FileRotator } from '../src/rotation/file-rotator';
 import { flushAllSync } from '../src/utils/exit-hooks';
 
-// The plain CommonJS module object (the `import * as` namespace is not spy-able).
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const nodeFs: typeof fs = require('fs');
+// writeSync is wrapped in a pass-through mock (an ES module namespace is not
+// spy-able), so single calls can fail on demand.
+vi.mock('fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof fs>();
+  return { ...actual, default: actual, writeSync: vi.fn(actual.writeSync) };
+});
 
 let dir: string;
 const open: FileTransport[] = [];
@@ -126,7 +129,7 @@ describe('FileTransport errors are surfaced', () => {
     const errors: Error[] = [];
     const t = transport({ onError: e => errors.push(e), flushInterval: 0 });
     const enospc = Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
-    const spy = jest.spyOn(nodeFs, 'writeSync').mockImplementationOnce(() => { throw enospc; });
+    const spy = vi.mocked(fs.writeSync).mockImplementationOnce(() => { throw enospc; });
     t.write({ level: 'info', time: 1, msg: 'lost' });
     t.flushSync();
     spy.mockRestore();
@@ -137,9 +140,9 @@ describe('FileTransport errors are surfaced', () => {
   });
 
   it('defaults to console.error for errors', () => {
-    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const t = transport({ flushInterval: 0 });
-    const writeSpy = jest.spyOn(nodeFs, 'writeSync').mockImplementationOnce(() => { throw new Error('EIO'); });
+    const writeSpy = vi.mocked(fs.writeSync).mockImplementationOnce(() => { throw new Error('EIO'); });
     t.write({ level: 'info', time: 1, msg: 'x' });
     t.flushSync();
     writeSpy.mockRestore();
@@ -213,7 +216,7 @@ describe('size rotation', () => {
   it('keeps writing to the same file when the rename fails', async () => {
     const errors: Error[] = [];
     const t = transport({ maxSize: '100B', bufferSize: 1, onError: e => errors.push(e) });
-    jest.spyOn((t as any).rotator, 'rotateSync').mockImplementation(() => { throw new Error('rename failed'); });
+    vi.spyOn((t as any).rotator, 'rotateSync').mockImplementation(() => { throw new Error('rename failed'); });
     for (let i = 0; i < 5; i++) t.write({ level: 'info', time: 1, msg: 'z'.repeat(40) });
     await t.close();
     expect(errors.length).toBeGreaterThan(0);
@@ -222,15 +225,15 @@ describe('size rotation', () => {
 });
 
 describe('date rotation', () => {
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('switches to the new day file when the date changes', async () => {
-    jest.useFakeTimers({ now: new Date(2024, 0, 31, 23, 59, 0), doNotFake: ['setImmediate', 'nextTick'] });
+    vi.useFakeTimers({ now: new Date(2024, 0, 31, 23, 59, 0), toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     const t = transport({ datePattern: 'YYYY-MM-DD', bufferSize: 1, flushInterval: 0, maxFiles: 5, compress: true });
     t.write({ level: 'info', time: 1, msg: 'day one' });
-    jest.setSystemTime(new Date(2024, 1, 1, 0, 0, 1));
+    vi.setSystemTime(new Date(2024, 1, 1, 0, 0, 1));
     t.write({ level: 'info', time: 2, msg: 'day two' });
-    jest.useRealTimers();
+    vi.useRealTimers();
     await t.close();
     const files = fs.readdirSync(dir).sort();
     expect(files).toEqual(['app-2024-01-31.log.gz', 'app-2024-02-01.log']);

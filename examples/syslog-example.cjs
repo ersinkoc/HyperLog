@@ -1,5 +1,5 @@
 // Example of using HyperLog with Syslog transport
-const hyperlog = require('../dist');
+const hyperlog = require('../dist/index.cjs');
 
 // Create logger with syslog transport
 const logger = hyperlog.create({

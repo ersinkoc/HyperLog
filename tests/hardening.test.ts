@@ -5,8 +5,8 @@ import { createSocket } from 'dgram';
 import Fastify from 'fastify';
 import hyperlog, {
   Logger,
-  LogEntry,
-  Transport,
+  type LogEntry,
+  type Transport,
   StreamTransport,
   ConsoleTransport,
   HTTPTransport,
@@ -31,7 +31,7 @@ import hyperlog, {
 
 class MemoryStream extends Writable {
   lines: string[] = [];
-  _write(chunk: any, _enc: string, cb: () => void): void {
+  override _write(chunk: any, _enc: string, cb: () => void): void {
     this.lines.push(chunk.toString());
     cb();
   }
@@ -265,7 +265,7 @@ describe('log injection', () => {
 
   it('pretty formatter escapes error messages but keeps stack lines', () => {
     const err = { name: 'Error', message: 'bad\nFAKE LINE', stack: 'Error: bad\n    at a (x.js:1:1)\n    at b (y.js:2:2)', code: 'E\n1' };
-    const out = new PrettyFormatter({ colors: false }).format({ level: 'error', time: 0, err: err as any });
+    const out = new PrettyFormatter({ colors: false }).format({ level: 'error', time: 0, err: err });
     expect(out).toContain('Error: bad\\nFAKE LINE');
     expect(out).toContain('Code: E\\n1');
     expect(out.split('\n')).toHaveLength(5);
@@ -422,7 +422,7 @@ describe('metrics', () => {
   });
 
   it('a throwing onReport does not crash the process', async () => {
-    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const logger = new Logger({
       metrics: { enabled: true, interval: 5, onReport: () => { throw new Error('report'); } },
       transports: []
@@ -447,7 +447,7 @@ describe('metrics', () => {
   it('bounds memory for durations and distinct error messages', () => {
     const m = new MetricsAggregator();
     for (let i = 0; i < 20000; i++) {
-      m.recordLog({ level: 'error', time: 0, duration: i, err: { name: 'E', message: 'id ' + i } as any });
+      m.recordLog({ level: 'error', time: 0, duration: i, err: { name: 'E', message: 'id ' + i } });
     }
     expect((m as any).durations.length).toBe(10000);
     expect((m as any).errorMessages.size).toBe(1000);
@@ -660,7 +660,7 @@ describe('transports', () => {
         { type: 'b', write() {}, flushSync: () => { throw new Error('x'); } }
       ]
     });
-    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     logger.flushSync();
     await logger.flush();
     spy.mockRestore();

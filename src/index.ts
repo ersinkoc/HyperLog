@@ -1,5 +1,5 @@
 import { Logger } from './core/logger';
-import { LoggerOptions } from './core/types';
+import type { LoggerOptions } from './core/types';
 import { ConsoleTransport } from './transports/console';
 import { FileTransport } from './transports/file';
 import { StreamTransport } from './transports/stream';
@@ -17,20 +17,20 @@ export * from './core/types';
 export * from './core/levels';
 
 // Transport exports
-export { ConsoleTransport, ConsoleTransportOptions } from './transports/console';
-export { FileTransport, FileTransportOptions } from './transports/file';
-export { StreamTransport, StreamTransportOptions } from './transports/stream';
-export { HTTPTransport, HTTPTransportOptions } from './transports/http';
-export { SyslogTransport, SyslogTransportOptions, SYSLOG_FACILITY } from './transports/syslog';
+export { ConsoleTransport, type ConsoleTransportOptions } from './transports/console';
+export { FileTransport, type FileTransportOptions } from './transports/file';
+export { StreamTransport, type StreamTransportOptions } from './transports/stream';
+export { HTTPTransport, type HTTPTransportOptions } from './transports/http';
+export { SyslogTransport, type SyslogTransportOptions, SYSLOG_FACILITY } from './transports/syslog';
 
 // Formatter exports
-export { JSONFormatter, JSONFormatterOptions } from './formatters/json';
-export { PrettyFormatter, PrettyFormatterOptions } from './formatters/pretty';
+export { JSONFormatter, type JSONFormatterOptions } from './formatters/json';
+export { PrettyFormatter, type PrettyFormatterOptions } from './formatters/pretty';
 export { LogfmtFormatter } from './formatters/logfmt';
-export { CSVFormatter, CSVFormatterOptions } from './formatters/csv';
+export { CSVFormatter, type CSVFormatterOptions } from './formatters/csv';
 
 // Utility exports
-export { SafeStringify, SafeStringifyOptions } from './utils/safe-stringify';
+export { SafeStringify, type SafeStringifyOptions } from './utils/safe-stringify';
 export { ErrorSerializer } from './utils/error-serializer';
 export { escapeControlChars } from './utils/sanitize';
 export { RingBuffer } from './utils/ring-buffer';
@@ -39,13 +39,13 @@ export { FastJSON } from './utils/fast-json';
 export { AsyncWriteQueue } from './utils/async-write-queue';
 export { Sampler, AdaptiveSampler } from './utils/sampler';
 export { RateLimiter, SlidingWindowRateLimiter } from './utils/rate-limiter';
-export { MetricsAggregator, MetricsSnapshot } from './utils/metrics-aggregator';
+export { MetricsAggregator, type MetricsSnapshot } from './utils/metrics-aggregator';
 
 // Rotation exports
-export { FileRotator, FileRotatorOptions } from './rotation/file-rotator';
+export { FileRotator, type FileRotatorOptions } from './rotation/file-rotator';
 
 // Middleware exports
-export { expressLogger, fastifyLogger, ExpressLoggerOptions, FastifyLoggerOptions } from './middleware';
+export { expressLogger, fastifyLogger, type ExpressLoggerOptions, type FastifyLoggerOptions } from './middleware';
 
 /**
  * Creates a new HyperLog logger instance with the specified options.

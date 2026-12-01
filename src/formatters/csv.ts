@@ -1,4 +1,4 @@
-import { Formatter, LogEntry } from '../core/types';
+import type { Formatter, LogEntry } from '../core/types';
 import { safeStringify } from '../utils/safe-stringify';
 
 export interface CSVFormatterOptions {
@@ -39,7 +39,7 @@ export class CSVFormatter implements Formatter {
     return result;
   }
   
-  private getFieldValue(entry: LogEntry, field: string): any {
+  private getFieldValue(entry: LogEntry, field: string): unknown {
     if (field === 'time' && entry.time) {
       const date = new Date(entry.time);
       return Number.isNaN(date.getTime()) ? entry.time : date.toISOString();
@@ -52,12 +52,12 @@ export class CSVFormatter implements Formatter {
     return entry[field] ?? '';
   }
   
-  private escapeValue(value: any): string {
+  private escapeValue(value: unknown): string {
     if (value === null || value === undefined) {
       return '';
     }
     
-    const normalized = typeof value === 'object' ? safeStringify.normalize(value) : value;
+    const normalized: unknown = typeof value === 'object' ? safeStringify.normalize(value) : value;
     const str = typeof normalized === 'object' && normalized !== null ? JSON.stringify(normalized) : String(normalized);
     
     // Check if value needs escaping

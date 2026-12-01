@@ -1,4 +1,4 @@
-import { Formatter, LogEntry, LogLevel } from '../core/types';
+import type { Formatter, LogEntry, LogLevel } from '../core/types';
 import { safeStringify } from '../utils/safe-stringify';
 import { escapeControlChars } from '../utils/sanitize';
 
@@ -87,15 +87,14 @@ export class PrettyFormatter implements Formatter {
     return color + text + this.reset;
   }
 
-  private getAdditionalFields(entry: LogEntry): Record<string, any> {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  private getAdditionalFields(entry: LogEntry): Record<string, unknown> {
     const { level: _, time: __, msg: ___, err: ____, name: _____, pid: ______, hostname: _______, ...rest } = entry;
     return rest;
   }
 
-  private formatObject(obj: Record<string, any>): string {
+  private formatObject(obj: Record<string, unknown>): string {
     const pairs = Object.keys(obj).map(key => {
-      const value = safeStringify.normalize(obj[key]);
+      const value: unknown = safeStringify.normalize(obj[key]);
       const formattedValue = typeof value === 'object' && value !== null
         ? JSON.stringify(value)
         : String(value);
@@ -104,10 +103,12 @@ export class PrettyFormatter implements Formatter {
     return pairs.join(' ');
   }
 
-  private formatError(err: any): string {
-    if (!err || typeof err !== 'object') {
-      return String(err);
+  private formatError(value: unknown): string {
+    if (!value || typeof value !== 'object') {
+      return String(value);
     }
+    // An Error or a serialized one (plain object); any field may be missing
+    const err = value as { name?: string; message?: string; code?: string | number; stack?: unknown };
 
     const parts: string[] = [];
     

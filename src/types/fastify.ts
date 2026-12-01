@@ -4,7 +4,9 @@ export interface FastifyRequest {
   url: string;
   ip: string;
   hostname: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mirrors the Express/Fastify typings (any there too); 1.x public type
   query?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mirrors the Express/Fastify typings (any there too); 1.x public type
   body?: any;
   headers: Record<string, string | string[] | undefined>;
 }

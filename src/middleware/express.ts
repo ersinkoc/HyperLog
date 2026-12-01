@@ -1,6 +1,9 @@
-import { Logger } from '../core/logger';
+import type { Logger } from '../core/logger';
 import { sanitizeBody } from './sanitize-body';
-import { Request, Response, NextFunction } from '../types/express';
+import type { Request, Response, NextFunction } from '../types/express';
+
+/** What the middleware attaches to the request. */
+type LoggedRequest = Request & { log?: Logger; requestId?: string | string[] };
 
 export interface ExpressLoggerOptions {
   logger?: Logger;
@@ -8,6 +11,7 @@ export interface ExpressLoggerOptions {
   includeBody?: boolean;
   includeQuery?: boolean;
   includeHeaders?: string[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 1.x public type: Record<string, any> also accepts interface-typed objects
   customProps?: (req: Request, res: Response) => Record<string, any>;
 }
 
@@ -47,23 +51,23 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
     });
 
     // Attach logger to request
-    (req as any).log = requestLogger;
-    (req as any).requestId = requestId;
+    (req as LoggedRequest).log = requestLogger;
+    (req as LoggedRequest).requestId = requestId;
 
     // Log request
-    const requestData: Record<string, any> = {
+    const requestData: Record<string, unknown> = {
       method: req.method,
       url: req.url,
       path: req.path || req.url,
-      ip: req.ip || (req as any).socket?.remoteAddress
+      ip: req.ip || req.socket?.remoteAddress
     };
 
-    if (includeQuery && req.query && Object.keys(req.query).length > 0) {
+    if (includeQuery && req.query && Object.keys(req.query as object).length > 0) {
       requestData.query = req.query;
     }
 
     if (includeBody && req.body !== undefined) {
-      if (typeof req.body === 'object' && req.body !== null && Object.keys(req.body).length === 0) {
+      if (typeof req.body === 'object' && req.body !== null && Object.keys(req.body as object).length === 0) {
         // Skip empty objects
       } else {
         requestData.body = sanitizeBody(req.body);
@@ -75,7 +79,7 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
       includeHeaders.forEach(header => {
         const value = req.headers[header.toLowerCase()];
         if (value) {
-          requestData.headers[header] = value;
+          (requestData.headers as Record<string, string | string[]>)[header] = value;
         }
       });
     }
@@ -85,7 +89,7 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
     // Log response
     res.on('finish', () => {
       const duration = Date.now() - startTime;
-      const responseData: Record<string, any> = {
+      const responseData: Record<string, unknown> = {
         statusCode: res.statusCode,
         duration,
         contentLength: res.get('content-length')
@@ -103,7 +107,7 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
     });
 
     // Error handling
-    res.on('error', (err) => {
+    res.on('error', (err: unknown) => {
       requestLogger.error({ err }, 'Response error');
     });
 

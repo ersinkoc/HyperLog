@@ -1,5 +1,5 @@
-import { Formatter, LogEntry } from '../core/types';
-import { SafeStringify, SafeStringifyOptions } from '../utils/safe-stringify';
+import type { Formatter, LogEntry } from '../core/types';
+import { SafeStringify, type SafeStringifyOptions } from '../utils/safe-stringify';
 
 export type JSONFormatterOptions = SafeStringifyOptions;
 

@@ -1,4 +1,4 @@
-import { Formatter, LogEntry } from '../core/types';
+import type { Formatter, LogEntry } from '../core/types';
 import { safeStringify } from '../utils/safe-stringify';
 
 export class LogfmtFormatter implements Formatter {
@@ -62,23 +62,22 @@ export class LogfmtFormatter implements Formatter {
     return pairs.join(' ');
   }
   
-  private formatValue(value: any): string | null {
+  private formatValue(value: unknown): string | null {
     if (value === null) return 'null';
     if (value === undefined) return null;
     
-    const type = typeof value;
-    
-    switch (type) {
+    switch (typeof value) {
       case 'string':
         return this.escapeString(value);
       case 'number':
       case 'boolean':
         return String(value);
       case 'object': {
-        const normalized = safeStringify.normalize(value);
+        const normalized: unknown = safeStringify.normalize(value);
         return this.escapeString(typeof normalized === 'string' ? normalized : JSON.stringify(normalized));
       }
       default:
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string -- only bigint, symbol and function values get here
         return this.escapeString(String(value));
     }
   }
@@ -99,7 +98,6 @@ export class LogfmtFormatter implements Formatter {
 
     // JSON string escaping: quotes, backslashes, newlines and other control characters
     // are escaped, so a value can never start a new log line.
-    // eslint-disable-next-line no-control-regex
     return JSON.stringify(str).replace(/[\u007f-\u009f]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
   }
 }

@@ -2,15 +2,13 @@ export class FastJSON {
   private static readonly stringCache = new Map<string, string>();
   private static readonly cacheSize = 1000;
 
-  private ancestors: any[] = [];
+  private ancestors: unknown[] = [];
 
-  stringify(obj: any): string {
+  stringify(obj: unknown): string {
     if (obj === null) return 'null';
     if (obj === undefined) return 'null';
     
-    const type = typeof obj;
-    
-    switch (type) {
+    switch (typeof obj) {
       case 'string':
         return this.stringifyString(obj);
       case 'number':
@@ -26,12 +24,13 @@ export class FastJSON {
         }
         this.ancestors.push(obj);
         try {
-          return Array.isArray(obj) ? this.stringifyArray(obj) : this.stringifyObject(obj);
+          return Array.isArray(obj) ? this.stringifyArray(obj) : this.stringifyObject(obj as Record<string, unknown>);
         } finally {
           this.ancestors.pop();
         }
       }
       default:
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string -- only bigint, symbol and function values get here
         return JSON.stringify(String(obj));
     }
   }
@@ -53,7 +52,7 @@ export class FastJSON {
     return 'null';
   }
 
-  private stringifyArray(arr: any[]): string {
+  private stringifyArray(arr: unknown[]): string {
     if (arr.length === 0) return '[]';
     
     let result = '[';
@@ -66,7 +65,7 @@ export class FastJSON {
     return result;
   }
 
-  private stringifyObject(obj: Record<string, any>): string {
+  private stringifyObject(obj: Record<string, unknown>): string {
     const keys = Object.keys(obj);
     if (keys.length === 0) return '{}';
     
@@ -113,7 +112,7 @@ export class FastJSON {
       const toDelete = Math.floor(FastJSON.cacheSize / 2);
       const keys = Array.from(FastJSON.stringCache.keys());
       for (let i = 0; i < toDelete; i++) {
-        FastJSON.stringCache.delete(keys[i]);
+        FastJSON.stringCache.delete(keys[i]!);
       }
     }
     FastJSON.stringCache.set(key, value);

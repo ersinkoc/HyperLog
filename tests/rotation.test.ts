@@ -132,7 +132,7 @@ describe('FileRotator', () => {
       fs.writeFileSync(testFile, testContent);
       
       // Mock the compressFile method to test it's called
-      const compressSpy = jest.spyOn(rotator as any, 'compressFile').mockResolvedValue(undefined);
+      const compressSpy = vi.spyOn(rotator as any, 'compressFile').mockResolvedValue(undefined);
       
       await rotator.rotate();
       
@@ -172,7 +172,7 @@ describe('FileRotator', () => {
       
       // Mock compression to fail
       const mockError = new Error('Compression failed');
-      jest.spyOn(rotator as any, 'compressFile').mockRejectedValue(mockError);
+      vi.spyOn(rotator as any, 'compressFile').mockRejectedValue(mockError);
       
       await expect(rotator.rotate()).rejects.toThrow('Compression failed');
       // The rotated file is kept uncompressed: no data is lost
@@ -245,7 +245,7 @@ describe('FileRotator', () => {
       
       // Mock fs.unlink to fail
       const originalUnlink = fs.promises.unlink;
-      (fs.promises as any).unlink = jest.fn().mockRejectedValue(new Error('Delete failed'));
+      (fs.promises as any).unlink = vi.fn().mockRejectedValue(new Error('Delete failed'));
       
       // Should not throw
       await expect((rotator as any).cleanup()).resolves.not.toThrow();

@@ -20,12 +20,20 @@
     "url": "https://github.com/ersinkoc/HyperLog/issues"
   },
   "homepage": "https://github.com/ersinkoc/HyperLog#readme",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./package.json": "./package.json"
   },
@@ -35,29 +43,33 @@
   "files": [
     "dist"
   ],
+  "sideEffects": false,
   "engines": {
     "node": ">=18"
   },
   "scripts": {
-    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "lint": "eslint src tests --ext .ts --max-warnings=0",
-    "test": "jest",
-    "test:coverage": "jest --coverage",
+    "lint": "eslint src tests --max-warnings=0",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:package": "node scripts/check-package.mjs",
-    "bench": "npm run build && node --expose-gc benchmarks/index.js",
+    "bench": "npm run build && node --expose-gc benchmarks/index.cjs",
     "check": "npm run lint && npm run typecheck && npm run test:coverage",
     "prepublishOnly": "npm run check && npm run build && npm run test:package"
   },
   "devDependencies": {
-    "@types/jest": "^29.5.12",
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@eslint/js": "^10.0.0",
     "@types/node": "^20.11.19",
-    "@typescript-eslint/eslint-plugin": "^7.0.2",
-    "@typescript-eslint/parser": "^7.0.2",
-    "eslint": "^8.57.0",
+    "@vitest/coverage-v8": "^4.1.12",
+    "eslint": "^10.0.0",
     "fastify": "^5.12.8",
-    "jest": "^29.7.0",
-    "ts-jest": "^29.1.2",
-    "typescript": "^5.3.3"
+    "globals": "^17.0.0",
+    "publint": "^0.3.25",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^4.1.12"
   }
 }

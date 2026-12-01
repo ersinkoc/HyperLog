@@ -3,7 +3,7 @@ import { Writable } from 'stream';
 import { createServer } from 'http';
 import {
   Logger,
-  LogEntry,
+  type LogEntry,
   StreamTransport,
   SyslogTransport,
   HTTPTransport,
@@ -15,7 +15,7 @@ import {
 import { Redactor } from '../src/core/redactor';
 import { sanitizeBody } from '../src/middleware/sanitize-body';
 
-const silence = () => jest.spyOn(console, 'error').mockImplementation(() => undefined);
+const silence = () => vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
 describe('StreamTransport edge cases', () => {
   it('reports write callback errors and formatter errors without throwing', async () => {
@@ -49,7 +49,7 @@ describe('StreamTransport edge cases', () => {
 
 describe('SyslogTransport edge cases', () => {
   it('falls back from the unimplemented tcp protocol to udp with a warning', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const t = new SyslogTransport({ protocol: 'tcp', port: 9 });
     expect(warn).toHaveBeenCalledWith('TCP syslog not implemented yet, falling back to UDP');
     expect((t as any).options.protocol).toBe('udp4');
@@ -136,9 +136,11 @@ describe('HTTPTransport edge cases', () => {
 
 describe('serializer edge cases', () => {
   it('handles proxies whose keys cannot be listed and non-Error throws', () => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers values thrown that are not Errors
     const hostile = new Proxy({}, { ownKeys() { throw 'no keys'; } });
     const s = new SafeStringify();
     expect(s.normalize({ hostile })).toEqual({ hostile: { error: '[Unserializable: no keys]' } });
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers values thrown that are not Errors
     const getter = { get x() { throw 42; } };
     expect(s.normalize(getter)).toEqual({ x: '[Getter threw: 42]' });
     const unprintable = { get x() { throw Object.create(null); } };
@@ -161,6 +163,7 @@ describe('serializer edge cases', () => {
     const r = new Redactor(['secret', 'a.b']);
     const hostile = new Proxy({}, { ownKeys() { throw new Error('x'); } });
     const buf = Buffer.from('x');
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers values thrown that are not Errors
     const out = r.redact({ buf, hostile, json: { toJSON: () => 'j' }, ['__proto__' as string]: { secret: 1 }, a: { b: 1, c: 2 }, get g() { throw 'str'; } } as any);
     expect(out.buf).toBe(buf);
     expect(out.hostile).toBe(hostile);
@@ -177,7 +180,7 @@ describe('serializer edge cases', () => {
     for (let i = 0; i < 30; i++) deep = { deep };
     expect(JSON.stringify(sanitizeBody(deep))).toContain('[Max Depth]');
     const date = new Date(0);
-    const body = sanitizeBody({ date, get bad() { throw new Error('x'); }, ['__proto__' as string]: { password: 'p' } });
+    const body: any = sanitizeBody({ date, get bad() { throw new Error('x'); }, ['__proto__' as string]: { password: 'p' } });
     expect(body.date).toBe(date);
     expect(body.bad).toBe('[Getter threw]');
     expect(JSON.stringify(body)).toContain('"__proto__":{"password":"[REDACTED]"}');
@@ -185,11 +188,11 @@ describe('serializer edge cases', () => {
 });
 
 describe('sliding windows compact old entries', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AdaptiveSampler and MetricsAggregator drop entries older than one second', () => {
     let now = 1_000_000;
-    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
     const sampler = new AdaptiveSampler({ rate: 1, targetRate: 1e9 });
     const metrics = new MetricsAggregator();
     for (let i = 0; i < 3000; i++) {
@@ -230,28 +233,25 @@ describe('misc', () => {
 });
 
 describe('remaining paths', () => {
-  it('every named export of the package entry is defined', () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const entry = require('../src');
+  it('every named export of the package entry is defined', async () => {
+    const entry: Record<string, unknown> = await import('../src');
     for (const key of Object.keys(entry)) expect(entry[key]).toBeDefined();
   });
 
-  it('logfmt escapes C1 control characters', () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { LogfmtFormatter } = require('../src');
+  it('logfmt escapes C1 control characters', async () => {
+    const { LogfmtFormatter } = await import('../src');
     expect(new LogfmtFormatter().format({ level: 'info', msg: 'a\u0085b' })).toBe('level=info msg="a\\u0085b"');
   });
 
   it('background compression errors reach onError', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { FileTransport } = require('../src');
+    const { FileTransport } = await import('../src');
     const os = await import('os');
     const fs = await import('fs');
     const path = await import('path');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hyperlog-bg-'));
     const errors: Error[] = [];
     const t = new FileTransport({ filename: path.join(dir, 'a.log'), maxSize: '50B', bufferSize: 1, compress: true, onError: (e: Error) => errors.push(e) });
-    jest.spyOn(t.rotator, 'compressAndCleanup').mockRejectedValue(new Error('gzip failed'));
+    vi.spyOn((t as any).rotator, 'compressAndCleanup').mockRejectedValue(new Error('gzip failed'));
     for (let i = 0; i < 3; i++) t.write({ level: 'info', time: 1, msg: 'x'.repeat(30) });
     await t.close();
     expect(errors.map(e => e.message)).toContain('gzip failed');
@@ -260,8 +260,7 @@ describe('remaining paths', () => {
 
   it('AsyncWriteQueue defaults to console.error for handler errors', async () => {
     const spy = silence();
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { AsyncWriteQueue } = require('../src');
+    const { AsyncWriteQueue } = await import('../src');
     const queue = new AsyncWriteQueue();
     queue.enqueue({ data: 'x', size: 1 });
     await queue.process(async () => { throw new Error('h'); });
@@ -270,8 +269,7 @@ describe('remaining paths', () => {
   });
 
   it('beforeExit flush failures are swallowed (nothing left to report to)', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const hooks = require('../src/utils/exit-hooks');
+    const hooks = await import('../src/utils/exit-hooks');
     const target = { flush: () => Promise.reject(new Error('late')) };
     hooks.registerBeforeExitFlush(target);
     process.emit('beforeExit', 0);

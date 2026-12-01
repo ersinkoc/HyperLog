@@ -2,6 +2,38 @@
 
 All notable changes to @oxog/hyperlog will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- The package is now `"type": "module"` and is built with tsup into one bundled file per
+  format: `dist/index.js` (ESM) with `dist/index.d.ts`, and `dist/index.cjs` (CommonJS)
+  with `dist/index.d.cts`. `require('@oxog/hyperlog')` returns the same exports (including
+  `.default`) as before, and ESM named imports are unchanged. `main` is now
+  `./dist/index.cjs`, `module` `./dist/index.js`, `types` `./dist/index.d.cts`.
+- ESM default import: `import hyperlog from '@oxog/hyperlog'` now gives the documented
+  default object (`create`, `Logger`, the transports, formatters, `SYSLOG_FACILITY`,
+  `expressLogger`, `fastifyLogger`), as the type declarations always said. Before, Node
+  handed ESM code the whole CommonJS exports object, so untyped code could also reach the
+  utility classes (`RingBuffer`, `Sampler`, `SafeStringify`, ...) and level helpers through
+  the default import; import those by name instead.
+- The per-module files under `dist/` (`dist/core/*.js`, `dist/utils/*.js`, ...) are no
+  longer shipped; the `exports` map never allowed importing them.
+- The `hyperlog` bin is still `dist/cli/index.js`, now an ES module.
+- `"sideEffects": false` is declared, so bundlers can drop unused exports.
+- Types: parameters that were `any` and accept any value are now `unknown`
+  (`Logger#trace`…`fatal` first argument, `SafeStringify#stringify`/`normalize`,
+  `ErrorSerializer#serialize`, `FastJSON#stringify`); callers are unaffected. Return types
+  and the user-data types (`LogEntry`, `context`, middleware request/response types) keep `any`.
+
+### Internal
+
+- Tooling: adopted oxog-standard. Tests run on vitest 4 instead of jest (coverage thresholds
+  unchanged); lint is ESLint 10 with typescript-eslint recommended-type-checked; TypeScript
+  5.9 with the shared strict base config; managed CI and Trusted Publishing release
+  workflows; packed-archive checks with publint and Are The Types Wrong.
+- The CommonJS examples and the benchmark were renamed to `.cjs` and load `dist/index.cjs`.
+
 ## [1.1.0] - 2026-11-30
 
 First release since 1.0.0. Every fix below has a regression test (`tests/hardening.test.ts`,

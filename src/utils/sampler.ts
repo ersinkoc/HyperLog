@@ -71,13 +71,13 @@ export class AdaptiveSampler extends Sampler {
     this.maxRate = options.maxRate || 1;
   }
 
-  shouldSample(): boolean {
+  override shouldSample(): boolean {
     const now = Date.now();
     this.window.push(now);
 
     // Remove old entries outside the 1 second window (amortised O(1))
     const cutoff = now - 1000;
-    while (this.head < this.window.length && this.window[this.head] < cutoff) {
+    while (this.head < this.window.length && this.window[this.head]! < cutoff) {
       this.head++;
     }
     if (this.head > 1024 && this.head * 2 > this.window.length) {
@@ -102,7 +102,7 @@ export class AdaptiveSampler extends Sampler {
     const now = Date.now();
     const cutoff = now - 1000;
     let count = 0;
-    for (let i = this.window.length - 1; i >= this.head && this.window[i] >= cutoff; i--) count++;
+    for (let i = this.window.length - 1; i >= this.head && this.window[i]! >= cutoff; i--) count++;
     return count;
   }
 }

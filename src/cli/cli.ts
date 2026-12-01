@@ -4,10 +4,11 @@ import { PrettyFormatter } from '../formatters/pretty';
 import { CSVFormatter } from '../formatters/csv';
 import { LogfmtFormatter } from '../formatters/logfmt';
 import { escapeControlChars } from '../utils/sanitize';
+import type { LogEntry } from '../core/types';
 
 export interface CliIO {
-  out(line: string): void;
-  err(line: string): void;
+  out: (line: string) => void;
+  err: (line: string) => void;
   /** Colorize pretty output (default: false). */
   colors?: boolean;
   /** Stops `tail -f`. */
@@ -44,10 +45,10 @@ function parseArgs(argv: string[]): ParsedArgs {
   const options = new Map<string, string>();
   const flags = new Set<string>();
   for (let i = 0; i < rest.length; i++) {
-    const arg = rest[i];
+    const arg = rest[i]!;
     if (VALUE_OPTIONS.has(arg)) {
       if (i + 1 >= rest.length) throw new CliError(`Option ${arg} requires a value`);
-      options.set(arg, rest[++i]);
+      options.set(arg, rest[++i]!);
     } else if (arg.startsWith('-') && arg !== '-') {
       flags.add(arg);
     } else {
@@ -59,17 +60,17 @@ function parseArgs(argv: string[]): ParsedArgs {
 
 function readVersion(): string {
   try {
-    // dist/cli/cli.js -> package root
-    return JSON.parse(readFileSync(require.resolve('../../package.json'), 'utf8')).version;
+    // dist/cli/index.js (and src/cli/cli.ts) -> package root
+    return (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
   } catch {
     return 'unknown';
   }
 }
 
-function parseJSONLine(line: string): any {
+function parseJSONLine(line: string): LogEntry | undefined {
   try {
-    const value = JSON.parse(line);
-    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
+    const value: unknown = JSON.parse(line);
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as LogEntry) : undefined;
   } catch {
     return undefined;
   }
@@ -316,7 +317,7 @@ export class LogCLI {
   private async convert(): Promise<void> {
     const filename = this.filename();
     const to = this.args.options.get('--to') || 'csv';
-    let format: (entry: any) => string;
+    let format: (entry: LogEntry) => string;
     if (to === 'csv') {
       const csv = new CSVFormatter();
       format = entry => csv.format(entry);
@@ -343,7 +344,7 @@ export class LogCLI {
       throw new CliError('At least 2 files required');
     }
 
-    const entries: any[] = [];
+    const entries: LogEntry[] = [];
     for (const file of files) {
       for await (const line of readLines(file)) {
         const entry = parseJSONLine(line);
@@ -352,7 +353,7 @@ export class LogCLI {
     }
 
     if (sort) {
-      const key = (e: any) => {
+      const key = (e: LogEntry) => {
         const t = parseTime(e.time);
         return Number.isNaN(t) ? 0 : t;
       };
@@ -393,7 +394,7 @@ export class LogCLI {
     if (!Number.isFinite(slowThreshold)) {
       throw new CliError(`Invalid --slow value: ${slowOption}`);
     }
-    const slowQueries: any[] = [];
+    const slowQueries: LogEntry[] = [];
     const responseTimes: number[] = [];
 
     for await (const line of readLines(this.filename())) {
@@ -430,7 +431,7 @@ export class LogCLI {
 
     values.forEach(value => {
       for (let i = buckets.length - 1; i >= 0; i--) {
-        if (value >= buckets[i]) {
+        if (value >= buckets[i]!) {
           const range = i === buckets.length - 1
             ? `${buckets[i]}+ms`
             : `${buckets[i]}-${buckets[i + 1]}ms`;

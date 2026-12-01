@@ -1,4 +1,4 @@
-import { Transport, LogEntry, LogLevel } from '../core/types';
+import { type Transport, type LogEntry, type LogLevel } from '../core/types';
 import { JSONFormatter } from '../formatters/json';
 import { PrettyFormatter } from '../formatters/pretty';
 

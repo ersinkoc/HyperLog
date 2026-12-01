@@ -191,12 +191,12 @@ describe('Logger Advanced Features', () => {
 
     it('should handle rate limiting and metrics', () => {
       const rateLimiter = {
-        tryAcquire: jest.fn().mockReturnValue(false)
+        tryAcquire: vi.fn().mockReturnValue(false)
       };
       const metricsAggregator = {
-        recordDropped: jest.fn(),
-        recordLog: jest.fn(),
-        getSnapshot: jest.fn().mockReturnValue({ dropped: 5 })
+        recordDropped: vi.fn(),
+        recordLog: vi.fn(),
+        getSnapshot: vi.fn().mockReturnValue({ dropped: 5 })
       };
       
       logger = new Logger({
@@ -352,12 +352,12 @@ describe('Logger Advanced Features', () => {
 
     it('should handle sampling with metrics', () => {
       const sampler = {
-        shouldSample: jest.fn().mockReturnValue(false) // Always drop
+        shouldSample: vi.fn().mockReturnValue(false) // Always drop
       };
       const metricsAggregator = {
-        recordDropped: jest.fn(),
-        recordLog: jest.fn(),
-        getSnapshot: jest.fn()
+        recordDropped: vi.fn(),
+        recordLog: vi.fn(),
+        getSnapshot: vi.fn()
       };
 
       logger = new Logger({

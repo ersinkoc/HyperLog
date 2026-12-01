@@ -1,4 +1,4 @@
-const hyperlog = require('../dist');
+const hyperlog = require('../dist/index.cjs');
 const { 
   ConsoleTransport, 
   FileTransport, 

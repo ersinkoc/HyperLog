@@ -1,8 +1,8 @@
 import { expressLogger } from '../src/middleware/express';
 import { fastifyLogger } from '../src/middleware/fastify';
 import { Logger } from '../src/core/logger';
-import { Request, Response, NextFunction } from '../src/types/express';
-import { FastifyInstance, FastifyRequest, FastifyReply } from '../src/types/fastify';
+import { type Request, type Response, type NextFunction } from '../src/types/express';
+import { type FastifyInstance, type FastifyRequest, type FastifyReply } from '../src/types/fastify';
 
 describe('Middleware', () => {
   let logger: Logger;
@@ -29,8 +29,9 @@ describe('Middleware', () => {
       expect(() => expressLogger({} as any)).toThrow('Logger instance required');
     });
 
-    it('should log requests', (done) => {
+    it('should log requests', () => {
       const middleware = expressLogger({ logger });
+      let finished = false;
       
       const req = {
         method: 'GET',
@@ -49,7 +50,7 @@ describe('Middleware', () => {
             handler();
             expect(logs.length).toBeGreaterThan(0);
             expect(logs[0].msg).toContain('Incoming request');
-            done();
+            finished = true;
           }
         },
         get: () => undefined
@@ -58,6 +59,7 @@ describe('Middleware', () => {
       const next: NextFunction = () => {};
       
       middleware(req, res, next);
+      expect(finished).toBe(true);
     });
 
     it('should skip excluded paths', () => {
@@ -209,7 +211,7 @@ describe('Middleware', () => {
       expect((req as any).requestId).toBe('correlation-456');
     });
 
-    it('should capture response with json method', (done) => {
+    it('should capture response with json method', async () => {
       const middleware = expressLogger({ logger });
       
       const req = {
@@ -241,11 +243,9 @@ describe('Middleware', () => {
       res.json({ data: 'test' });
       
       // Trigger finish event
-      setTimeout(() => {
-        finishHandler!();
-        expect(logs.filter(l => l.msg === 'Request completed').length).toBe(1);
-        done();
-      }, 0);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      finishHandler!();
+      expect(logs.filter(l => l.msg === 'Request completed').length).toBe(1);
     });
 
     it('should handle response errors', () => {
@@ -340,7 +340,7 @@ describe('Middleware', () => {
       }
     });
 
-    it('should include custom props in response log', (done) => {
+    it('should include custom props in response log', async () => {
       const middleware = expressLogger({
         logger,
         customProps: (req, res) => ({
@@ -359,7 +359,7 @@ describe('Middleware', () => {
         user: { id: 'user123' }
       } as any;
       
-      let finishHandler: ((...args: any[]) => any) | null = null;
+      let finishHandler = null as ((...args: any[]) => any) | null;
       const res = {
         statusCode: 200,
         on: (event: string, handler: (...args: any[]) => any) => {
@@ -376,16 +376,14 @@ describe('Middleware', () => {
       middleware(req, res, () => {});
       
       // Wait a bit then trigger finish
-      setTimeout(() => {
-        if (finishHandler) {
-          finishHandler();
-          const responseLog = logs.find(l => l.msg === 'Request completed');
-          expect(responseLog).toBeDefined();
-          expect(responseLog.userId).toBe('user123');
-          expect(responseLog.responseTime).toBe('45ms');
-        }
-        done();
-      }, 10);
+      await new Promise(resolve => setTimeout(resolve, 10));
+      if (finishHandler) {
+        finishHandler();
+        const responseLog = logs.find(l => l.msg === 'Request completed');
+        expect(responseLog).toBeDefined();
+        expect(responseLog.userId).toBe('user123');
+        expect(responseLog.responseTime).toBe('45ms');
+      }
     });
 
     it('should handle non-object body', () => {
@@ -572,7 +570,7 @@ describe('Middleware', () => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
-      } as unknown as FastifyInstance;
+      };
       
       await plugin(fastify);
       
@@ -709,7 +707,7 @@ describe('Middleware', () => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
-      } as unknown as FastifyInstance;
+      };
       
       await plugin(fastify);
       
@@ -751,7 +749,7 @@ describe('Middleware', () => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
-      } as unknown as FastifyInstance;
+      };
       
       await plugin(fastify);
       await hooks['preHandler'][0](request, reply);
@@ -786,7 +784,7 @@ describe('Middleware', () => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
-      } as unknown as FastifyInstance;
+      };
       
       await plugin(fastify);
       
@@ -839,7 +837,7 @@ describe('Middleware', () => {
             if (!hooks[name]) hooks[name] = [];
             hooks[name].push(handler);
           }
-        } as unknown as FastifyInstance;
+        };
         
         await plugin(fastify);
         
@@ -875,7 +873,7 @@ describe('Middleware', () => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
-      } as unknown as FastifyInstance;
+      };
       
       await plugin(fastify);
       await hooks['onError'][0](request, reply, error);
@@ -899,7 +897,7 @@ describe('Middleware', () => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
-      } as unknown as FastifyInstance;
+      };
       
       await plugin(fastify);
       await hooks['onError'][0](request, reply, error);
@@ -920,7 +918,7 @@ describe('Middleware', () => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
-      } as unknown as FastifyInstance;
+      };
       
       await plugin(fastify);
       
@@ -962,7 +960,7 @@ describe('Middleware', () => {
           if (!hooks[name]) hooks[name] = [];
           hooks[name].push(handler);
         }
-      } as unknown as FastifyInstance;
+      };
       
       await plugin(fastify);
       
@@ -1004,7 +1002,7 @@ describe('Middleware', () => {
             if (!hooks[name]) hooks[name] = [];
             hooks[name].push(handler);
           }
-        } as unknown as FastifyInstance;
+        };
         
         await plugin(fastify);
         

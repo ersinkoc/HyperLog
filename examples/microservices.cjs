@@ -3,7 +3,7 @@
  * Demonstrates distributed tracing and correlation across services
  */
 
-const hyperlog = require('../dist');
+const hyperlog = require('../dist/index.cjs');
 
 // Shared logger configuration for all microservices
 function createServiceLogger(serviceName, options = {}) {

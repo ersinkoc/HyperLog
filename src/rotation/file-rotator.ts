@@ -163,7 +163,7 @@ export class FileRotator {
     if (typeof this.options.maxFiles === 'string') {
       const match = this.options.maxFiles.match(/^(\d+)d$/);
       if (match) {
-        const days = parseInt(match[1], 10);
+        const days = parseInt(match[1]!, 10);
         const cutoff = Date.now() - (days * 24 * 60 * 60 * 1000);
         const filesToDelete = fileStats.filter(f => f.mtime.getTime() < cutoff);
         await Promise.all(filesToDelete.map(f => fs.unlink(f.path)));

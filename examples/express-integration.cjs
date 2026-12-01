@@ -2,7 +2,7 @@
 // Note: This example shows how you would integrate with Express
 // To run with actual Express, install: npm install express
 
-const hyperlog = require('../dist');
+const hyperlog = require('../dist/index.cjs');
 
 // Simulate Express-like behavior for demonstration
 const mockExpress = {

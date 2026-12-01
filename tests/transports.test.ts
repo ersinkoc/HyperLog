@@ -2,16 +2,16 @@ import { ConsoleTransport } from '../src/transports/console';
 import { StreamTransport } from '../src/transports/stream';
 import { HTTPTransport } from '../src/transports/http';
 import { FileTransport } from '../src/transports/file';
-import { LogEntry } from '../src/core/types';
+import { type LogEntry } from '../src/core/types';
 import { Writable } from 'stream';
 import * as fs from 'fs';
 import * as path from 'path';
-import { createServer, Server } from 'http';
+import { createServer, type Server } from 'http';
 
 class MockStream extends Writable {
   public data: string[] = [];
 
-  _write(chunk: any, encoding: string, callback: (...args: any[]) => any): void {
+  override _write(chunk: any, encoding: string, callback: (...args: any[]) => any): void {
     this.data.push(chunk.toString());
     callback();
   }
@@ -220,7 +220,7 @@ describe('Transports', () => {
     let server: Server;
     let receivedRequests: any[] = [];
 
-    beforeAll((done) => {
+    beforeAll(async () => {
       server = createServer((req, res) => {
         let body = '';
         req.on('data', chunk => body += chunk);
@@ -230,11 +230,11 @@ describe('Transports', () => {
           res.end();
         });
       });
-      server.listen(0, done);
+      await new Promise<void>(resolve => server.listen(0, resolve));
     });
 
-    afterAll((done) => {
-      server.close(done);
+    afterAll(async () => {
+      await new Promise<void>((resolve, reject) => server.close(err => (err ? reject(err) : resolve())));
     });
 
     beforeEach(() => {

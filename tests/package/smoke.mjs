@@ -1,4 +1,4 @@
-// ESM consumers: default and named imports of the CommonJS build.
+// ESM consumers: default and named imports.
 import assert from 'node:assert/strict';
 import hyperlog, { create, Logger, FileTransport, JSONFormatter, expressLogger } from '@oxog/hyperlog';
 

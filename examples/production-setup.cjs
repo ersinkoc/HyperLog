@@ -3,7 +3,7 @@
  * This demonstrates a complete logging setup for production applications
  */
 
-const hyperlog = require('../dist');
+const hyperlog = require('../dist/index.cjs');
 const path = require('path');
 
 // Create production logger with all features

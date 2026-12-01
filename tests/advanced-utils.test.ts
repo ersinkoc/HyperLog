@@ -109,7 +109,7 @@ describe('Advanced Utils', () => {
       expect(limiter.getDroppedCount()).toBe(15);
     });
 
-    it('should refill tokens over time', (done) => {
+    it('should refill tokens over time', async () => {
       const limiter = new RateLimiter({
         maxPerSecond: 10,
         windowMs: 100
@@ -123,10 +123,8 @@ describe('Advanced Utils', () => {
       expect(limiter.getAvailableTokens()).toBe(0);
 
       // Wait for refill
-      setTimeout(() => {
-        expect(limiter.getAvailableTokens()).toBeGreaterThan(0);
-        done();
-      }, 150);
+      await new Promise(resolve => setTimeout(resolve, 150));
+      expect(limiter.getAvailableTokens()).toBeGreaterThan(0);
     });
 
     it('should reset dropped count', () => {

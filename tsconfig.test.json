@@ -1,12 +1,11 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "rootDir": ".",
-    "noEmit": true,
-    "incremental": false,
-    "lib": ["ES2022"],
-    "types": ["node", "jest"]
+    "types": ["node", "vitest/globals"],
+    // Tests index into captured log arrays they just filled; src keeps the check
+    // (npm run typecheck also runs tsc on tsconfig.json).
+    "noUncheckedIndexedAccess": false
   },
-  "include": ["src/**/*", "tests/**/*"],
-  "exclude": ["node_modules", "dist", "tests/package"]
+  "include": ["src", "tests", "vitest.config.ts", "tsup.config.ts"],
+  "exclude": ["tests/package"]
 }

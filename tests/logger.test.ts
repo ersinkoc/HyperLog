@@ -9,7 +9,7 @@ describe('Logger', () => {
   class MockStream extends Writable {
     public logs: string[] = [];
 
-    _write(chunk: any, encoding: string, callback: (...args: any[]) => any): void {
+    override _write(chunk: any, encoding: string, callback: (...args: any[]) => any): void {
       this.logs.push(chunk.toString().trim());
       callback();
     }
@@ -88,16 +88,14 @@ describe('Logger', () => {
   });
 
   describe('timers', () => {
-    it('should measure duration', (done) => {
+    it('should measure duration', async () => {
       const timer = logger.startTimer();
-      setTimeout(() => {
-        timer.done({ operation: 'test' }, 'operation complete');
-        const log = JSON.parse(mockStream.logs[0]);
-        expect(log.operation).toBe('test');
-        expect(log.duration).toBeGreaterThan(0);
-        expect(log.msg).toBe('operation complete');
-        done();
-      }, 10);
+      await new Promise(resolve => setTimeout(resolve, 10));
+      timer.done({ operation: 'test' }, 'operation complete');
+      const log = JSON.parse(mockStream.logs[0]);
+      expect(log.operation).toBe('test');
+      expect(log.duration).toBeGreaterThan(0);
+      expect(log.msg).toBe('operation complete');
     });
   });
 

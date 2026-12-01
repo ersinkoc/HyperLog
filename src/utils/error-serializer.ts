@@ -1,8 +1,8 @@
 const MAX_CAUSE_DEPTH = 10;
 
-function read(obj: any, key: string): any {
+function read(obj: object, key: string): unknown {
   try {
-    return obj[key];
+    return (obj as Record<string, unknown>)[key];
   } catch (err) {
     return '[Getter threw: ' + (err instanceof Error ? err.message : String(err)) + ']';
   }
@@ -14,7 +14,8 @@ export class ErrorSerializer {
    * properties, own enumerable properties and the `cause` chain). Self-referencing
    * cause chains become `"[Circular]"` and throwing getters are reported in place.
    */
-  serialize(err: Error | any, seen: Set<any> = new Set()): any {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public 1.x return type: a plain object, or the input itself when it is not an object
+  serialize(err: unknown, seen: Set<unknown> = new Set()): any {
     if (!err) {
       return err;
     }
@@ -31,7 +32,7 @@ export class ErrorSerializer {
     }
     seen.add(err);
 
-    const serialized: any = {
+    const serialized: Record<string, unknown> = {
       message: read(err, 'message') || 'Unknown error',
       name: read(err, 'name') || 'Error',
       stack: read(err, 'stack')

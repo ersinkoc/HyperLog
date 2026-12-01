@@ -10,6 +10,7 @@ export interface LogEntry {
   err?: Error;
   hostname?: string;
   pid?: number;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- user fields of any shape; 1.x public type
   [key: string]: any;
 }
 
@@ -21,6 +22,7 @@ export interface LoggerOptions {
   hostname?: boolean;
   pid?: boolean;
   transports?: Transport[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 1.x public type: Record<string, any> also accepts interface-typed objects
   context?: Record<string, any>;
   /**
    * Fields to replace with `"[REDACTED]"`. A plain name (`'password'`) matches that
@@ -72,5 +74,6 @@ export interface Formatter {
 }
 
 export interface Timer {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 1.x public type: Record<string, any> also accepts interface-typed objects
   done(obj?: Record<string, any>, msg?: string): void;
 }

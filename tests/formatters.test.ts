@@ -2,7 +2,7 @@ import { JSONFormatter } from '../src/formatters/json';
 import { PrettyFormatter } from '../src/formatters/pretty';
 import { LogfmtFormatter } from '../src/formatters/logfmt';
 import { CSVFormatter } from '../src/formatters/csv';
-import { LogEntry } from '../src/core/types';
+import { type LogEntry } from '../src/core/types';
 
 describe('Formatters', () => {
   const mockEntry: LogEntry = {
@@ -216,7 +216,7 @@ describe('Formatters', () => {
 
     it('should handle non-Date time values (line 77)', () => {
       // Create a formatter with default timestamp format (not ISO8601)
-      const nonISOFormatter = new PrettyFormatter({ colors: false, timestamp: 'default' as any });
+      const nonISOFormatter = new PrettyFormatter({ colors: false, timestamp: 'default' });
       const entry: LogEntry = {
         level: 'info',
         time: 'custom-time-string' as any,
@@ -361,7 +361,7 @@ describe('Formatters', () => {
           message: 'Test error',
           name: 'Error',
           stack: 'Error: Test error\n    at ...'
-        } as any
+        }
       };
 
       const result = formatter.format(entry);

@@ -1,5 +1,5 @@
-import { Writable } from 'stream';
-import { Transport, LogEntry, LogLevel } from '../core/types';
+import { type Writable } from 'stream';
+import { type Transport, type LogEntry, type LogLevel } from '../core/types';
 import { JSONFormatter } from '../formatters/json';
 
 export interface StreamTransportOptions {

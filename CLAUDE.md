@@ -10,12 +10,12 @@ HyperLog is a fast, zero-dependency Node.js logger with advanced features. The p
 
 ### Development
 - **Build**: `npm run build` - Compiles TypeScript to JavaScript in the `dist/` directory
-- **Test**: `npm test` (once) / `npm run test:coverage` (enforced thresholds in jest.config.js)
+- **Test**: `npm test` (once) / `npm run test:coverage` (enforced thresholds in vitest.config.ts)
 - **Test specific file**: `npm test -- tests/core.test.ts`
 - **Typecheck**: `npm run typecheck` - src and tests (tsconfig.test.json)
 - **Lint**: `npm run lint` - ESLint on `src` and `tests`, zero warnings
 - **Package check**: `npm run test:package` - packs, installs and smoke-tests the archive (tests/package)
-- **Benchmarks**: `npm run bench` - builds, then runs benchmarks/index.js
+- **Benchmarks**: `npm run bench` - builds, then runs benchmarks/index.cjs
 
 ### Pre-publish
 - **Full validation**: `npm run prepublishOnly` - check (lint, typecheck, coverage) + build + package check
@@ -68,14 +68,13 @@ HyperLog is a fast, zero-dependency Node.js logger with advanced features. The p
 ## Testing
 
 - Tests are in the `tests/` directory with `.test.ts` extension
-- Jest with ts-jest (tsconfig.test.json)
+- vitest (globals; type-checked with tsconfig.test.json)
 - Coverage thresholds enforced (not below the 1.0.0 baseline)
 - `tests/hardening.test.ts`, `tests/file-transport.test.ts`: regression tests for 1.1.0 fixes
 - Run specific test: `npm test -- tests/logger.test.ts`
 
 ## TypeScript Configuration
 
-- Target: ES2020
-- Module: CommonJS
-- Strict mode enabled
-- Declarations generated (no source maps: `src` is not published)
+- tsconfig.json extends the managed tsconfig.base.json (oxog-standard); `useDefineForClassFields: false` keeps the 1.x class-field semantics
+- Build: tsup, target ES2020, `"type": "module"`: `dist/index.js` (ESM) + `dist/index.cjs` (CommonJS) with `.d.ts`/`.d.cts`; the `hyperlog` bin is `dist/cli/index.js` (ESM)
+- No source maps (`src` is not published)

@@ -82,6 +82,7 @@ export class PoolableLogEntry implements Poolable {
   level?: string;
   time?: number;
   msg?: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- user fields of any shape; 1.x public type
   [key: string]: any;
 
   reset(): void {

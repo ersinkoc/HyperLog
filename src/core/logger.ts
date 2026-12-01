@@ -1,13 +1,13 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { hostname } from 'os';
-import { LogLevel, LogEntry, LoggerOptions, Transport, Timer } from './types';
+import type { LogLevel, LogEntry, LoggerOptions, Transport, Timer } from './types';
 import { shouldLog, assertValidLevel } from './levels';
 import { Redactor } from './redactor';
 import { ConsoleTransport } from '../transports/console';
 import { ErrorSerializer } from '../utils/error-serializer';
 import { Sampler, AdaptiveSampler } from '../utils/sampler';
 import { RateLimiter } from '../utils/rate-limiter';
-import { MetricsAggregator, MetricsSnapshot } from '../utils/metrics-aggregator';
+import { MetricsAggregator, type MetricsSnapshot } from '../utils/metrics-aggregator';
 
 /**
  * State shared by a logger and all of its child loggers: one transport list, one
@@ -15,7 +15,7 @@ import { MetricsAggregator, MetricsSnapshot } from '../utils/metrics-aggregator'
  */
 interface SharedState {
   transports: Transport[];
-  contextStorage: AsyncLocalStorage<Record<string, any>>;
+  contextStorage: AsyncLocalStorage<Record<string, unknown>>;
   sampler?: Sampler;
   rateLimiter?: RateLimiter;
   metricsAggregator?: MetricsAggregator;
@@ -25,7 +25,7 @@ interface SharedState {
 
 type ResolvedOptions = Required<Omit<LoggerOptions, 'transports'>>;
 
-function copyFields(target: Record<string, any>, source: Record<string, any>): void {
+function copyFields(target: Record<string, unknown>, source: Record<string, unknown>): void {
   let keys: string[];
   try {
     keys = Object.keys(source);
@@ -33,7 +33,7 @@ function copyFields(target: Record<string, any>, source: Record<string, any>): v
     return;
   }
   for (const key of keys) {
-    let value: any;
+    let value: unknown;
     try {
       value = source[key];
     } catch (err) {
@@ -147,27 +147,27 @@ export class Logger {
     }
   }
 
-  trace(obj: any, msg?: string): void {
+  trace(obj: unknown, msg?: string): void {
     this.log('trace', obj, msg);
   }
 
-  debug(obj: any, msg?: string): void {
+  debug(obj: unknown, msg?: string): void {
     this.log('debug', obj, msg);
   }
 
-  info(obj: any, msg?: string): void {
+  info(obj: unknown, msg?: string): void {
     this.log('info', obj, msg);
   }
 
-  warn(obj: any, msg?: string): void {
+  warn(obj: unknown, msg?: string): void {
     this.log('warn', obj, msg);
   }
 
-  error(obj: any, msg?: string): void {
+  error(obj: unknown, msg?: string): void {
     this.log('error', obj, msg);
   }
 
-  fatal(obj: any, msg?: string): void {
+  fatal(obj: unknown, msg?: string): void {
     this.log('fatal', obj, msg);
   }
 
@@ -176,7 +176,7 @@ export class Logger {
     return shouldLog(level, this.options.level);
   }
 
-  private log(level: LogLevel, obj: any, msg?: string): void {
+  private log(level: LogLevel, obj: unknown, msg?: string): void {
     if (!shouldLog(level, this.options.level)) {
       return;
     }
@@ -206,7 +206,7 @@ export class Logger {
     this.write(entry);
   }
 
-  private createLogEntry(level: LogLevel, obj: any, msg?: string): LogEntry {
+  private createLogEntry(level: LogLevel, obj: unknown, msg?: string): LogEntry {
     let entry: LogEntry = { level };
     const time = this.options.timestamp ? Date.now() : undefined;
     if (time !== undefined) {
@@ -238,7 +238,7 @@ export class Logger {
       entry.err = obj;
       if (msg !== undefined) entry.msg = msg;
     } else if (typeof obj === 'object' && obj !== null) {
-      copyFields(entry, obj);
+      copyFields(entry, obj as Record<string, unknown>);
       if (msg !== undefined) entry.msg = msg;
     } else {
       entry.msg = msg !== undefined ? msg : String(obj);
@@ -252,7 +252,7 @@ export class Logger {
     }
 
     if (entry.err instanceof Error) {
-      entry.err = errorSerializer.serialize(entry.err);
+      entry.err = errorSerializer.serialize(entry.err) as Error;
     }
 
     if (this.shared.redactor) {
@@ -290,6 +290,7 @@ export class Logger {
    * parent's transports, async context (`withContext`), sampler, rate limiter and
    * metrics; its level starts at the parent's level and can be changed independently.
    */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public 1.x signature: Record<string, any> also accepts interface-typed objects
   child(context: Record<string, any>): Logger {
     const childOptions: LoggerOptions = {
       ...this.options,
@@ -303,6 +304,7 @@ export class Logger {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public 1.x signature: Record<string, any> also accepts interface-typed objects
   withContext<T>(context: Record<string, any>, fn: () => T): T {
     return this.shared.contextStorage.run(context, fn);
   }
@@ -310,7 +312,7 @@ export class Logger {
   startTimer(): Timer {
     const start = Date.now();
     return {
-      done: (obj?: Record<string, any>, msg?: string) => {
+      done: (obj?: Record<string, unknown>, msg?: string) => {
         const duration = Date.now() - start;
         const data = { ...obj, duration };
         this.info(data, msg);
@@ -341,6 +343,7 @@ export class Logger {
 
   /** Waits until every transport has written out what it has buffered. */
   async flush(): Promise<void> {
+    // eslint-disable-next-line @typescript-eslint/await-thenable -- transports may flush synchronously; Promise.all takes plain values too
     await Promise.all(this.shared.transports.map(t => (t.flush ? t.flush() : undefined)));
   }
 
@@ -371,6 +374,7 @@ export class Logger {
     }
 
     await Promise.all(
+      // eslint-disable-next-line @typescript-eslint/await-thenable -- transports may close synchronously; Promise.all takes plain values too
       this.shared.transports.map(transport =>
         transport.close ? transport.close() : Promise.resolve()
       )

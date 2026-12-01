@@ -630,7 +630,7 @@ describe('Utils', () => {
     it('should handle pool exhaustion', () => {
       // Mock console.warn to suppress output
       const originalWarn = console.warn;
-      console.warn = jest.fn();
+      console.warn = vi.fn();
       
       const objects = [];
       for (let i = 0; i < 15; i++) {

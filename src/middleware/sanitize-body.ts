@@ -11,11 +11,11 @@ function isSensitive(key: string): boolean {
  * "[REDACTED]". The request body itself is never modified (the route handler still
  * needs the real values), circular references become "[Circular]".
  */
-export function sanitizeBody(body: any): any {
+export function sanitizeBody(body: unknown): unknown {
   return copy(body, [], 0);
 }
 
-function copy(value: any, ancestors: any[], depth: number): any {
+function copy(value: unknown, ancestors: unknown[], depth: number): unknown {
   if (!value || typeof value !== 'object') {
     return value;
   }
@@ -25,11 +25,12 @@ function copy(value: any, ancestors: any[], depth: number): any {
 
   ancestors.push(value);
   try {
-    const out: any = Array.isArray(value) ? [] : {};
+    // Arrays are filled by index keys like objects
+    const out = (Array.isArray(value) ? [] : {}) as Record<string, unknown>;
     for (const key of Object.keys(value)) {
-      let item: any;
+      let item: unknown;
       try {
-        item = value[key];
+        item = (value as Record<string, unknown>)[key];
       } catch {
         item = '[Getter threw]';
       }

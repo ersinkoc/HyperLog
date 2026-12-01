@@ -1,5 +1,5 @@
 // README examples must type-check for ESM TypeScript consumers (NodeNext).
-import hyperlog, { ConsoleTransport, FileTransport, HTTPTransport, StreamTransport, SyslogTransport, SYSLOG_FACILITY, LogEntry } from '@oxog/hyperlog';
+import hyperlog, { ConsoleTransport, FileTransport, HTTPTransport, StreamTransport, SyslogTransport, SYSLOG_FACILITY, type LogEntry } from '@oxog/hyperlog';
 
 const logger = hyperlog.create({
   level: 'info',

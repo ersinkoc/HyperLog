@@ -1,6 +1,6 @@
 import { closeSync, fstatSync, mkdirSync, openSync, writeSync } from 'fs';
 import { dirname } from 'path';
-import { Transport, LogEntry, LogLevel } from '../core/types';
+import { type Transport, type LogEntry, type LogLevel } from '../core/types';
 import { JSONFormatter } from '../formatters/json';
 import { FileRotator } from '../rotation/file-rotator';
 import { registerExitFlush, unregisterExitFlush } from '../utils/exit-hooks';
@@ -39,7 +39,7 @@ function parseSize(size: string): number {
   const match = String(size).trim().match(/^(\d+)\s*(k|m|g)?b?$/i);
   if (!match) throw new Error(`Invalid size format: ${size}`);
 
-  const value = parseInt(match[1], 10);
+  const value = parseInt(match[1]!, 10);
   const unit = match[2]?.toLowerCase();
 
   switch (unit) {
@@ -105,6 +105,7 @@ export class FileTransport implements Transport {
   }
 
   /** Kept for compatibility: the file is opened synchronously by the constructor. */
+  // eslint-disable-next-line @typescript-eslint/require-await -- 1.x public API returns a promise
   async waitForInit(): Promise<void> {
     return;
   }
@@ -162,7 +163,7 @@ export class FileTransport implements Transport {
     }
 
     if (!this.maxSize) {
-      const data = lines.length === 1 ? lines[0] : lines.join('');
+      const data = lines.length === 1 ? lines[0]! : lines.join('');
       this.writeAll(data);
       this.currentSize += Buffer.byteLength(data);
       return;

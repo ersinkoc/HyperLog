@@ -1,2 +1,2 @@
-export { expressLogger, ExpressLoggerOptions } from './express';
-export { fastifyLogger, FastifyLoggerOptions } from './fastify';
+export { expressLogger, type ExpressLoggerOptions } from './express';
+export { fastifyLogger, type FastifyLoggerOptions } from './fastify';

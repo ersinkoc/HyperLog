@@ -1,6 +1,7 @@
 // README examples must type-check for CommonJS TypeScript consumers (NodeNext).
 import hyperlog = require("@oxog/hyperlog");
-import { ConsoleTransport, FileTransport, HTTPTransport, StreamTransport, SyslogTransport, SYSLOG_FACILITY, LogEntry } from '@oxog/hyperlog';
+const { ConsoleTransport, FileTransport, HTTPTransport, StreamTransport, SyslogTransport, SYSLOG_FACILITY } = hyperlog;
+type LogEntry = hyperlog.LogEntry;
 
 const logger = hyperlog.create({
   level: 'info',

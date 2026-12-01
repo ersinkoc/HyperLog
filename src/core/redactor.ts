@@ -5,7 +5,7 @@ const MAX_DEPTH = 100;
 
 type Matcher = readonly [path: readonly string[], index: number];
 
-function isLeaf(value: any): boolean {
+function isLeaf(value: object): boolean {
   return (
     value instanceof Date ||
     value instanceof RegExp ||
@@ -13,11 +13,11 @@ function isLeaf(value: any): boolean {
     value instanceof Set ||
     ArrayBuffer.isView(value) ||
     value instanceof ArrayBuffer ||
-    (typeof value.toJSON === 'function' && !Array.isArray(value))
+    (typeof (value as { toJSON?: unknown }).toJSON === 'function' && !Array.isArray(value))
   );
 }
 
-function setKey(target: Record<string, any>, key: string, value: any): void {
+function setKey(target: Record<string, unknown>, key: string, value: unknown): void {
   if (key === '__proto__') {
     Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
   } else {
@@ -40,12 +40,12 @@ export class Redactor {
     this.paths = fields.filter(f => f.includes('.')).map(f => f.split('.'));
   }
 
-  redact<T extends Record<string, any>>(entry: T): T {
+  redact<T extends object>(entry: T): T {
     const rootMatchers: Matcher[] = this.paths.map(path => [path, 0] as const);
     return this.visit(entry, rootMatchers, 0, new Map()) as T;
   }
 
-  private visit(value: any, matchers: Matcher[], depth: number, seen: Map<any, any>): any {
+  private visit(value: unknown, matchers: Matcher[], depth: number, seen: Map<object, unknown>): unknown {
     if (typeof value !== 'object' || value === null) return value;
     if (seen.has(value)) return seen.get(value);
     if (depth >= MAX_DEPTH) return '[Max Depth]';
@@ -61,7 +61,8 @@ export class Redactor {
     if (isLeaf(value)) return value;
 
     const isArray = Array.isArray(value);
-    const out: any = isArray ? [] : {};
+    // Arrays are filled by index keys like objects
+    const out = (isArray ? [] : {}) as Record<string, unknown>;
     seen.set(value, out);
 
     let keys: string[];
@@ -91,9 +92,9 @@ export class Redactor {
         continue;
       }
 
-      let child: any;
+      let child: unknown;
       try {
-        child = value[key];
+        child = (value as Record<string, unknown>)[key];
       } catch (err) {
         setKey(out, key, '[Getter threw: ' + (err instanceof Error ? err.message : String(err)) + ']');
         continue;
