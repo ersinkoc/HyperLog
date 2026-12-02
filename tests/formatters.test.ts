@@ -12,7 +12,7 @@ describe('Formatters', () => {
     hostname: 'test-host',
     pid: 1234,
     userId: 123,
-    action: 'test-action'
+    action: 'test-action',
   };
 
   describe('JSONFormatter', () => {
@@ -25,7 +25,7 @@ describe('Formatters', () => {
     it('should format log entry as JSON', () => {
       const result = formatter.format(mockEntry);
       const parsed = JSON.parse(result);
-      
+
       expect(parsed.level).toBe('info');
       expect(parsed.msg).toBe('Test message');
       expect(parsed.userId).toBe(123);
@@ -34,11 +34,11 @@ describe('Formatters', () => {
     it('should handle circular references', () => {
       const circular: any = { a: 1 };
       circular.self = circular;
-      
+
       const entry: LogEntry = {
         level: 'info',
         time: Date.now(),
-        data: circular
+        data: circular,
       };
 
       const result = formatter.format(entry);
@@ -52,18 +52,17 @@ describe('Formatters', () => {
         bigint: BigInt(123),
         func: () => {},
         symbol: Symbol('test'),
-        undef: undefined
+        undef: undefined,
       };
 
       const result = formatter.format(entry);
       const parsed = JSON.parse(result);
-      
+
       expect(parsed.bigint).toBe('123');
       expect(parsed.func).toContain('[Function');
       expect(parsed.symbol).toBe('Symbol(test)');
       expect(parsed.undef).toBeUndefined();
     });
-
   });
 
   describe('LogfmtFormatter', () => {
@@ -78,7 +77,7 @@ describe('Formatters', () => {
         level: 'info',
         time: Date.now(),
         name: 'test-logger',
-        msg: 'Test message'
+        msg: 'Test message',
       };
 
       const result = formatter.format(entry);
@@ -100,7 +99,7 @@ describe('Formatters', () => {
 
     it('should format log entry in pretty format', () => {
       const result = formatter.format(mockEntry);
-      
+
       expect(result).toContain('2022-01-01T00:00:00.000Z');
       expect(result).toContain('INFO');
       expect(result).toContain('Test message');
@@ -117,8 +116,8 @@ describe('Formatters', () => {
         err: {
           name: error.name,
           message: error.message,
-          stack: error.stack
-        }
+          stack: error.stack,
+        },
       };
 
       const result = formatter.format(entry);
@@ -130,7 +129,7 @@ describe('Formatters', () => {
       const entry: LogEntry = {
         level: 'info',
         time: Date.now(),
-        data: { foo: 'bar' }
+        data: { foo: 'bar' },
       };
 
       const result = formatter.format(entry);
@@ -142,7 +141,7 @@ describe('Formatters', () => {
         level: 'info',
         time: Date.now(),
         name: 'test-logger',
-        msg: 'Test message'
+        msg: 'Test message',
       };
 
       const result = formatter.format(entry);
@@ -154,7 +153,7 @@ describe('Formatters', () => {
         level: 'error',
         time: Date.now(),
         err: 'String error message' as any,
-        msg: 'Error occurred'
+        msg: 'Error occurred',
       };
 
       const result = formatter.format(entry);
@@ -168,33 +167,33 @@ describe('Formatters', () => {
         level: 'error',
         time: Date.now(),
         err: error1,
-        msg: 'Name only error'
+        msg: 'Name only error',
       };
-      
+
       const result1 = formatter.format(entry1);
       expect(result1).toContain('CustomError: Unknown error');
-      
+
       // Test with only message
       const error2: any = { message: 'Something went wrong' };
       const entry2: LogEntry = {
         level: 'error',
         time: Date.now(),
         err: error2,
-        msg: 'Message only error'
+        msg: 'Message only error',
       };
-      
+
       const result2 = formatter.format(entry2);
       expect(result2).toContain('Error: Something went wrong');
-      
+
       // Test with neither (should not include error line)
       const error3: any = {};
       const entry3: LogEntry = {
         level: 'error',
         time: Date.now(),
         err: error3,
-        msg: 'Empty error occurred'
+        msg: 'Empty error occurred',
       };
-      
+
       const result3 = formatter.format(entry3);
       expect(result3).toContain('Empty error occurred');
       expect(result3).not.toContain('Error:');
@@ -207,7 +206,7 @@ describe('Formatters', () => {
         level: 'error',
         time: Date.now(),
         err: error,
-        msg: 'File operation failed'
+        msg: 'File operation failed',
       };
 
       const result = formatter.format(entry);
@@ -220,7 +219,7 @@ describe('Formatters', () => {
       const entry: LogEntry = {
         level: 'info',
         time: 'custom-time-string' as any,
-        msg: 'Test message'
+        msg: 'Test message',
       };
 
       const result = nonISOFormatter.format(entry);
@@ -232,7 +231,7 @@ describe('Formatters', () => {
       const entry: LogEntry = {
         level: 'info',
         time: Date.now(),
-        msg: 'Colored message'
+        msg: 'Colored message',
       };
 
       const result = colorFormatter.format(entry);
@@ -242,43 +241,42 @@ describe('Formatters', () => {
   });
 
   describe('CSVFormatter', () => {
-
     it('should handle error field formatting (line 47)', () => {
       const formatter = new CSVFormatter({
         fields: ['level', 'err', 'msg'],
-        includeHeader: false
+        includeHeader: false,
       });
-      
+
       // Test error with message
       const result1 = formatter.format({
         level: 'error',
         time: Date.now(),
         err: { message: 'Test error', name: 'Error' },
-        msg: 'Something failed'
+        msg: 'Something failed',
       });
       expect(result1).toContain('Test error');
-      
+
       // Test error with name only (no message)
       const errorWithName: any = new Error();
       errorWithName.message = '';
       errorWithName.name = 'CustomError';
       const result2 = formatter.format({
-        level: 'error', 
+        level: 'error',
         time: Date.now(),
         err: errorWithName,
-        msg: 'Something failed'
+        msg: 'Something failed',
       });
       expect(result2).toContain('CustomError');
-      
-      // Test error with neither message nor name  
+
+      // Test error with neither message nor name
       const emptyError: any = new Error();
       emptyError.message = '';
       emptyError.name = '';
       const result3 = formatter.format({
         level: 'error',
-        time: Date.now(), 
+        time: Date.now(),
         err: emptyError,
-        msg: 'Something failed'
+        msg: 'Something failed',
       });
       expect(result3).toContain('Error');
     });
@@ -286,18 +284,18 @@ describe('Formatters', () => {
     it('should handle null and undefined values (line 55)', () => {
       const formatter = new CSVFormatter({
         fields: ['level', 'nullField', 'undefinedField', 'emptyField'],
-        includeHeader: false
+        includeHeader: false,
       });
       const result = formatter.format({
         level: 'info',
         time: Date.now(),
         nullField: null,
         undefinedField: undefined,
-        emptyField: ''
+        emptyField: '',
       });
-      
+
       expect(result).toBe('info,,,'); // Both null and undefined should become empty strings
-      
+
       // Test escapeValue directly with null
       const escapeValue = (formatter as any).escapeValue;
       expect(escapeValue.call(formatter, null)).toBe('');
@@ -307,15 +305,15 @@ describe('Formatters', () => {
     it('should escape values with special characters', () => {
       const formatter = new CSVFormatter({
         fields: ['level', 'msg', 'quotes'],
-        includeHeader: false
+        includeHeader: false,
       });
       const result = formatter.format({
         level: 'info',
         time: Date.now(),
         msg: 'Value with "quotes" and commas, here',
-        quotes: 'Another "quoted" value'
+        quotes: 'Another "quoted" value',
       });
-      
+
       expect(result).toContain('"Value with ""quotes"" and commas, here"');
       expect(result).toContain('"Another ""quoted"" value"');
     });
@@ -330,7 +328,7 @@ describe('Formatters', () => {
 
     it('should format log entry in logfmt format', () => {
       const result = formatter.format(mockEntry);
-      
+
       expect(result).toContain('time=2022-01-01T00:00:00.000Z');
       expect(result).toContain('level=info');
       expect(result).toContain('msg="Test message"');
@@ -345,7 +343,7 @@ describe('Formatters', () => {
         level: 'info',
         time: Date.now(),
         msg: 'Message with spaces',
-        path: '/path/with spaces/file.txt'
+        path: '/path/with spaces/file.txt',
       };
 
       const result = formatter.format(entry);
@@ -360,8 +358,8 @@ describe('Formatters', () => {
         err: {
           message: 'Test error',
           name: 'Error',
-          stack: 'Error: Test error\n    at ...'
-        }
+          stack: 'Error: Test error\n    at ...',
+        },
       };
 
       const result = formatter.format(entry);
@@ -375,7 +373,7 @@ describe('Formatters', () => {
         level: 'info',
         time: Date.now(),
         createdAt: date,
-        updatedAt: date
+        updatedAt: date,
       };
 
       const result = formatter.format(entry);
@@ -388,7 +386,7 @@ describe('Formatters', () => {
         level: 'info',
         time: Date.now(),
         tags: ['tag1', 'tag2', 'tag3'],
-        nested: { foo: 'bar', baz: 123 }
+        nested: { foo: 'bar', baz: 123 },
       };
 
       const result = formatter.format(entry);
@@ -402,7 +400,7 @@ describe('Formatters', () => {
         time: Date.now(),
         undefinedValue: undefined as any,
         nullValue: null,
-        symbolValue: Symbol('test') as any
+        symbolValue: Symbol('test') as any,
       };
 
       const result = formatter.format(entry);
@@ -418,7 +416,7 @@ describe('Formatters', () => {
       const entry: LogEntry = {
         level: 'error',
         time: Date.now(),
-        err: error
+        err: error,
       };
 
       const result = formatter.format(entry);
@@ -437,7 +435,7 @@ describe('Formatters', () => {
     it('should format log entry as CSV with header', () => {
       const result = formatter.format(mockEntry);
       const lines = result.split('\n');
-      
+
       expect(lines[0]).toBe('time,level,name,hostname,pid,msg');
       expect(lines[1]).toContain('2022-01-01T00:00:00.000Z,info,,test-host,1234,Test message');
     });
@@ -447,7 +445,7 @@ describe('Formatters', () => {
       const entry: LogEntry = {
         level: 'info',
         time: Date.now(),
-        msg: 'Message, with, commas'
+        msg: 'Message, with, commas',
       };
 
       const result = formatter.format(entry);
@@ -458,12 +456,12 @@ describe('Formatters', () => {
     it('should handle custom fields', () => {
       formatter = new CSVFormatter({
         fields: ['time', 'level', 'userId', 'action'],
-        includeHeader: true
+        includeHeader: true,
       });
 
       const result = formatter.format(mockEntry);
       const lines = result.split('\n');
-      
+
       expect(lines[0]).toBe('time,level,userId,action');
       expect(lines[1]).toContain('2022-01-01T00:00:00.000Z,info,123,test-action');
     });

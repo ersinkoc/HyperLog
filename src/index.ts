@@ -45,14 +45,19 @@ export { MetricsAggregator, type MetricsSnapshot } from './utils/metrics-aggrega
 export { FileRotator, type FileRotatorOptions } from './rotation/file-rotator';
 
 // Middleware exports
-export { expressLogger, fastifyLogger, type ExpressLoggerOptions, type FastifyLoggerOptions } from './middleware';
+export {
+  expressLogger,
+  fastifyLogger,
+  type ExpressLoggerOptions,
+  type FastifyLoggerOptions,
+} from './middleware';
 
 /**
  * Creates a new HyperLog logger instance with the specified options.
- * 
+ *
  * @param options - Logger configuration options
  * @returns A new Logger instance
- * 
+ *
  * @example
  * ```typescript
  * const logger = hyperlog.create({
@@ -84,7 +89,7 @@ const hyperlog = {
   LogfmtFormatter,
   CSVFormatter,
   expressLogger,
-  fastifyLogger
+  fastifyLogger,
 };
 
 export default hyperlog;

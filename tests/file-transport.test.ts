@@ -18,14 +18,18 @@ vi.mock('fs', async (importOriginal) => {
 let dir: string;
 const open: FileTransport[] = [];
 
-function transport(options: Partial<ConstructorParameters<typeof FileTransport>[0]> = {}): FileTransport {
+function transport(
+  options: Partial<ConstructorParameters<typeof FileTransport>[0]> = {}
+): FileTransport {
   const t = new FileTransport({ filename: path.join(dir, 'app.log'), ...options });
   open.push(t);
   return t;
 }
 
 function readLines(file: string): string[] {
-  const content = file.endsWith('.gz') ? gunzipSync(fs.readFileSync(file)).toString() : fs.readFileSync(file, 'utf8');
+  const content = file.endsWith('.gz')
+    ? gunzipSync(fs.readFileSync(file)).toString()
+    : fs.readFileSync(file, 'utf8');
   return content.split('\n').filter(Boolean);
 }
 
@@ -34,7 +38,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await Promise.all(open.splice(0).map(t => t.close()));
+  await Promise.all(open.splice(0).map((t) => t.close()));
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -46,7 +50,7 @@ describe('FileTransport durability', () => {
     await logger.close();
     const lines = readLines(path.join(dir, 'app.log'));
     expect(lines).toHaveLength(1000);
-    expect(lines.map(l => JSON.parse(l).i)).toEqual(Array.from({ length: 1000 }, (_, i) => i));
+    expect(lines.map((l) => JSON.parse(l).i)).toEqual(Array.from({ length: 1000 }, (_, i) => i));
   });
 
   it('the process exit hook writes buffered lines synchronously', () => {
@@ -70,7 +74,7 @@ describe('FileTransport durability', () => {
     const t = transport({ flushInterval: 20 });
     expect((t as any).flushTimer.hasRef()).toBe(false);
     t.write({ level: 'info', time: 1, msg: 'timer' });
-    await new Promise(r => setTimeout(r, 80));
+    await new Promise((r) => setTimeout(r, 80));
     expect(readLines(path.join(dir, 'app.log'))).toHaveLength(1);
   });
 
@@ -86,11 +90,14 @@ describe('FileTransport durability', () => {
     const t = transport();
     t.write({ level: 'info', time: 1, msg: 'new' });
     await t.close();
-    expect(readLines(path.join(dir, 'app.log'))).toEqual(['existing', '{"level":"info","time":1,"msg":"new"}']);
+    expect(readLines(path.join(dir, 'app.log'))).toEqual([
+      'existing',
+      '{"level":"info","time":1,"msg":"new"}',
+    ]);
   });
 
   it('a custom format returning null skips the entry', async () => {
-    const t = transport({ format: e => (e.audit ? `AUDIT ${e.msg}` : null) });
+    const t = transport({ format: (e) => (e.audit ? `AUDIT ${e.msg}` : null) });
     t.write({ level: 'info', time: 1, msg: 'skip me' });
     t.write({ level: 'info', time: 1, msg: 'keep me', audit: true });
     await t.close();
@@ -112,12 +119,14 @@ describe('FileTransport errors are surfaced', () => {
   (asRoot ? it.skip : it)('throws from the constructor when the file cannot be opened', () => {
     const readonlyDir = path.join(dir, 'ro');
     fs.mkdirSync(readonlyDir, { mode: 0o500 });
-    expect(() => new FileTransport({ filename: path.join(readonlyDir, 'app.log') })).toThrow(/EACCES/);
+    expect(() => new FileTransport({ filename: path.join(readonlyDir, 'app.log') })).toThrow(
+      /EACCES/
+    );
   });
 
   it('reopens the file on the next flush after a failed reopen', async () => {
     const errors: Error[] = [];
-    const t = transport({ onError: e => errors.push(e), flushInterval: 0 });
+    const t = transport({ onError: (e) => errors.push(e), flushInterval: 0 });
     (t as any).closeFd();
     t.write({ level: 'info', time: 1, msg: 'after reopen' });
     await t.close();
@@ -127,22 +136,28 @@ describe('FileTransport errors are surfaced', () => {
 
   it('reports write errors to onError (and keeps working afterwards)', async () => {
     const errors: Error[] = [];
-    const t = transport({ onError: e => errors.push(e), flushInterval: 0 });
-    const enospc = Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
-    const spy = vi.mocked(fs.writeSync).mockImplementationOnce(() => { throw enospc; });
+    const t = transport({ onError: (e) => errors.push(e), flushInterval: 0 });
+    const enospc = Object.assign(new Error('ENOSPC: no space left on device, write'), {
+      code: 'ENOSPC',
+    });
+    const spy = vi.mocked(fs.writeSync).mockImplementationOnce(() => {
+      throw enospc;
+    });
     t.write({ level: 'info', time: 1, msg: 'lost' });
     t.flushSync();
     spy.mockRestore();
     expect(errors).toEqual([enospc]);
     t.write({ level: 'info', time: 2, msg: 'kept' });
     await t.close();
-    expect(readLines(path.join(dir, 'app.log')).map(l => JSON.parse(l).msg)).toEqual(['kept']);
+    expect(readLines(path.join(dir, 'app.log')).map((l) => JSON.parse(l).msg)).toEqual(['kept']);
   });
 
   it('defaults to console.error for errors', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const t = transport({ flushInterval: 0 });
-    const writeSpy = vi.mocked(fs.writeSync).mockImplementationOnce(() => { throw new Error('EIO'); });
+    const writeSpy = vi.mocked(fs.writeSync).mockImplementationOnce(() => {
+      throw new Error('EIO');
+    });
     t.write({ level: 'info', time: 1, msg: 'x' });
     t.flushSync();
     writeSpy.mockRestore();
@@ -190,9 +205,9 @@ describe('size rotation', () => {
     }
     await t.close();
     const files = fs.readdirSync(dir).sort();
-    expect(files.filter(f => f.endsWith('.gz'))).toHaveLength(2);
-    expect(files.filter(f => !f.endsWith('.gz'))).toEqual(['app.log']);
-    for (const f of files) readLines(path.join(dir, f)).forEach(l => JSON.parse(l));
+    expect(files.filter((f) => f.endsWith('.gz'))).toHaveLength(2);
+    expect(files.filter((f) => !f.endsWith('.gz'))).toEqual(['app.log']);
+    for (const f of files) readLines(path.join(dir, f)).forEach((l) => JSON.parse(l));
   });
 
   it('maxFiles cleanup only deletes files this transport created', async () => {
@@ -210,13 +225,15 @@ describe('size rotation', () => {
     await t.close();
     const files = fs.readdirSync(dir);
     for (const f of unrelated) expect(files).toContain(f);
-    expect(files.filter(f => /^app\.\d+\.log$/.test(f))).toHaveLength(1);
+    expect(files.filter((f) => /^app\.\d+\.log$/.test(f))).toHaveLength(1);
   });
 
   it('keeps writing to the same file when the rename fails', async () => {
     const errors: Error[] = [];
-    const t = transport({ maxSize: '100B', bufferSize: 1, onError: e => errors.push(e) });
-    vi.spyOn((t as any).rotator, 'rotateSync').mockImplementation(() => { throw new Error('rename failed'); });
+    const t = transport({ maxSize: '100B', bufferSize: 1, onError: (e) => errors.push(e) });
+    vi.spyOn((t as any).rotator, 'rotateSync').mockImplementation(() => {
+      throw new Error('rename failed');
+    });
     for (let i = 0; i < 5; i++) t.write({ level: 'info', time: 1, msg: 'z'.repeat(40) });
     await t.close();
     expect(errors.length).toBeGreaterThan(0);
@@ -228,8 +245,17 @@ describe('date rotation', () => {
   afterEach(() => vi.useRealTimers());
 
   it('switches to the new day file when the date changes', async () => {
-    vi.useFakeTimers({ now: new Date(2024, 0, 31, 23, 59, 0), toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-    const t = transport({ datePattern: 'YYYY-MM-DD', bufferSize: 1, flushInterval: 0, maxFiles: 5, compress: true });
+    vi.useFakeTimers({
+      now: new Date(2024, 0, 31, 23, 59, 0),
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
+    const t = transport({
+      datePattern: 'YYYY-MM-DD',
+      bufferSize: 1,
+      flushInterval: 0,
+      maxFiles: 5,
+      compress: true,
+    });
     t.write({ level: 'info', time: 1, msg: 'day one' });
     vi.setSystemTime(new Date(2024, 1, 1, 0, 0, 1));
     t.write({ level: 'info', time: 2, msg: 'day two' });
@@ -247,7 +273,7 @@ describe('date rotation', () => {
     await t.close();
     const files = fs.readdirSync(dir);
     expect(files.length).toBeGreaterThan(1);
-    expect(files.every(f => /^app-\d{4}-\d{2}-\d{2}-\d{2}(\.\d+)?\.log$/.test(f))).toBe(true);
+    expect(files.every((f) => /^app-\d{4}-\d{2}-\d{2}-\d{2}(\.\d+)?\.log$/.test(f))).toBe(true);
   });
 });
 

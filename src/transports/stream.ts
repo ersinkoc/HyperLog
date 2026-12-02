@@ -18,13 +18,13 @@ export class StreamTransport implements Transport {
   constructor(options: StreamTransportOptions) {
     this.level = options.level;
     this.stream = options.stream;
-    
+
     if (typeof options.format === 'function') {
       this.formatFunc = options.format;
     }
-    
+
     this.formatter = new JSONFormatter();
-    
+
     // Handle stream errors
     if (this.stream && typeof this.stream.on === 'function') {
       this.stream.on('error', (err) => {
@@ -35,10 +35,8 @@ export class StreamTransport implements Transport {
 
   write(entry: LogEntry): void {
     try {
-      const formatted = this.formatFunc 
-        ? this.formatFunc(entry)
-        : this.formatter.format(entry);
-      
+      const formatted = this.formatFunc ? this.formatFunc(entry) : this.formatter.format(entry);
+
       this.stream.write(formatted + '\n', (err) => {
         if (err) {
           console.error('Stream write error:', err);

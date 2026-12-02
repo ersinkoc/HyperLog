@@ -22,15 +22,15 @@ export class ConsoleTransport implements Transport {
       pretty: false,
       colors: true,
       timestamp: 'ISO8601',
-      ...options
+      ...options,
     };
     this.level = options.level;
     this.stream = options.stream || process.stdout;
-    
+
     if (this.options.pretty) {
       this.formatter = new PrettyFormatter({
         colors: this.options.colors,
-        timestamp: this.options.timestamp
+        timestamp: this.options.timestamp,
       });
     } else {
       this.formatter = new JSONFormatter();

@@ -36,17 +36,23 @@ export interface FileTransportOptions {
 const DEFAULT_FLUSH_INTERVAL = 1000;
 
 function parseSize(size: string): number {
-  const match = String(size).trim().match(/^(\d+)\s*(k|m|g)?b?$/i);
+  const match = String(size)
+    .trim()
+    .match(/^(\d+)\s*(k|m|g)?b?$/i);
   if (!match) throw new Error(`Invalid size format: ${size}`);
 
   const value = parseInt(match[1]!, 10);
   const unit = match[2]?.toLowerCase();
 
   switch (unit) {
-    case 'k': return value * 1024;
-    case 'm': return value * 1024 * 1024;
-    case 'g': return value * 1024 * 1024 * 1024;
-    default: return value;
+    case 'k':
+      return value * 1024;
+    case 'm':
+      return value * 1024 * 1024;
+    case 'g':
+      return value * 1024 * 1024 * 1024;
+    default:
+      return value;
   }
 }
 
@@ -236,15 +242,20 @@ export class FileTransport implements Transport {
     this.open();
     if (previous !== this.activeFilename) {
       this.runInBackground(
-        this.rotator.compressAndCleanup(this.options.compress ? previous : null, this.activeFilename)
+        this.rotator.compressAndCleanup(
+          this.options.compress ? previous : null,
+          this.activeFilename
+        )
       );
     }
   }
 
   private runInBackground(task: Promise<void>): void {
-    const tracked = task.catch(err => this.reportError(err)).finally(() => {
-      this.background.delete(tracked);
-    });
+    const tracked = task
+      .catch((err) => this.reportError(err))
+      .finally(() => {
+        this.background.delete(tracked);
+      });
     this.background.add(tracked);
   }
 

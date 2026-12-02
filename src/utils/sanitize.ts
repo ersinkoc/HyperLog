@@ -11,7 +11,7 @@ const NAMED_ESCAPES: Record<string, string> = {
   '\r': '\\r',
   '\b': '\\b',
   '\f': '\\f',
-  '\v': '\\v'
+  '\v': '\\v',
 };
 
 function escapeChar(char: string): string {

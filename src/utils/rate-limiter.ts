@@ -35,13 +35,16 @@ export class RateLimiter {
   private refill(): void {
     const now = Date.now();
     const elapsed = now - this.lastRefill;
-    
+
     if (elapsed <= 0) return;
 
     // Refill proportionally to elapsed time, keeping fractions of a token. (Whole
     // tokens with a rounded-down lastRefill advance let the clock stand still when a
     // token takes less than 1 ms, so every call got a token.)
-    this.tokens = Math.min(this.maxBurst, this.tokens + (elapsed / this.windowMs) * this.maxPerSecond);
+    this.tokens = Math.min(
+      this.maxBurst,
+      this.tokens + (elapsed / this.windowMs) * this.maxPerSecond
+    );
     this.lastRefill = now;
   }
 
@@ -75,7 +78,7 @@ export class SlidingWindowRateLimiter {
     const cutoff = now - this.windowMs;
 
     // Remove old requests
-    this.requests = this.requests.filter(time => time > cutoff);
+    this.requests = this.requests.filter((time) => time > cutoff);
 
     if (this.requests.length < this.maxRequests) {
       this.requests.push(now);
@@ -93,7 +96,7 @@ export class SlidingWindowRateLimiter {
   getCurrentUsage(): number {
     const now = Date.now();
     const cutoff = now - this.windowMs;
-    this.requests = this.requests.filter(time => time > cutoff);
+    this.requests = this.requests.filter((time) => time > cutoff);
     return this.requests.length;
   }
 

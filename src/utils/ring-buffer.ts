@@ -12,7 +12,7 @@ export class RingBuffer {
 
   write(data: Buffer): boolean {
     const dataLength = data.length;
-    
+
     if (dataLength > this.size) {
       return false; // Data too large for buffer
     }
@@ -20,9 +20,9 @@ export class RingBuffer {
     // Check if we have enough space without overwriting unread data
     const availableSpace = this.getAvailableSpace();
     const willOverwrite = dataLength > availableSpace;
-    
+
     const endSpace = this.size - this.writePos;
-    
+
     if (dataLength <= endSpace) {
       // Data fits in one contiguous block
       data.copy(this.buffer, this.writePos);
@@ -47,10 +47,10 @@ export class RingBuffer {
     if (willOverwrite) {
       // Calculate how much data we're overwriting
       const overwroteBytes = dataLength - availableSpace;
-      
+
       // Move read position forward by the amount of overwritten data
       this.readPos = (this.readPos + overwroteBytes) % this.size;
-      
+
       // Buffer remains filled after overwrite
       this.filled = true;
     }
@@ -60,7 +60,7 @@ export class RingBuffer {
 
   read(size: number): Buffer | null {
     const available = this.getAvailableData();
-    
+
     if (size > available) {
       return null; // Not enough data
     }
@@ -100,7 +100,7 @@ export class RingBuffer {
 
   peek(size: number): Buffer | null {
     const available = this.getAvailableData();
-    
+
     if (size > available) {
       return null;
     }
@@ -134,7 +134,7 @@ export class RingBuffer {
     if (this.filled) {
       return 0;
     }
-    
+
     if (this.writePos >= this.readPos) {
       return this.size - this.writePos + this.readPos;
     } else {
@@ -146,7 +146,7 @@ export class RingBuffer {
     if (this.filled) {
       return this.size;
     }
-    
+
     if (this.writePos >= this.readPos) {
       return this.writePos - this.readPos;
     } else {

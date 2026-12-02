@@ -24,9 +24,9 @@ describe('Transports', () => {
 
     beforeEach(() => {
       mockStream = new MockStream();
-      transport = new ConsoleTransport({ 
+      transport = new ConsoleTransport({
         stream: mockStream as any,
-        pretty: false 
+        pretty: false,
       });
     });
 
@@ -34,11 +34,11 @@ describe('Transports', () => {
       const entry: LogEntry = {
         level: 'info',
         time: Date.now(),
-        msg: 'Test message'
+        msg: 'Test message',
       };
 
       transport.write(entry);
-      
+
       expect(mockStream.data).toHaveLength(1);
       const written = JSON.parse(mockStream.data[0].trim());
       expect(written.level).toBe('info');
@@ -46,9 +46,9 @@ describe('Transports', () => {
     });
 
     it('should respect level filter', () => {
-      transport = new ConsoleTransport({ 
+      transport = new ConsoleTransport({
         stream: mockStream as any,
-        level: 'warn'
+        level: 'warn',
       });
 
       transport.write({ level: 'info', time: Date.now() });
@@ -63,12 +63,12 @@ describe('Transports', () => {
         stream: mockStream as any,
         pretty: true,
         colors: false,
-        timestamp: 'ISO8601'
+        timestamp: 'ISO8601',
       });
 
       const now = Date.now();
       transport.write({ level: 'error', time: now, msg: 'Error message', customField: 'value' });
-      
+
       expect(mockStream.data).toHaveLength(1);
       const output = mockStream.data[0];
       expect(output).toContain('ERROR');
@@ -81,11 +81,11 @@ describe('Transports', () => {
         stream: mockStream as any,
         pretty: true,
         colors: true,
-        timestamp: false as any
+        timestamp: false as any,
       });
 
       transport.write({ level: 'info', time: Date.now(), msg: 'Colored message' });
-      
+
       const output = mockStream.data[0];
       // Should contain ANSI color codes
       expect(output).toMatch(/\u001b\[\d+m/); // eslint-disable-line no-control-regex -- asserts on the ESC of ANSI codes
@@ -105,12 +105,12 @@ describe('Transports', () => {
         stream: mockStream as any,
         pretty: true,
         colors: false,
-        timestamp: 'epoch'
+        timestamp: 'epoch',
       });
 
       const now = Date.now();
       transport.write({ level: 'info', time: now, msg: 'Test' });
-      
+
       const output = mockStream.data[0];
       expect(output).toContain(String(now));
     });
@@ -129,11 +129,11 @@ describe('Transports', () => {
       const entry: LogEntry = {
         level: 'info',
         time: Date.now(),
-        msg: 'Stream test'
+        msg: 'Stream test',
       };
 
       transport.write(entry);
-      
+
       expect(mockStream.data).toHaveLength(1);
       expect(mockStream.data[0]).toContain('Stream test');
     });
@@ -141,13 +141,13 @@ describe('Transports', () => {
     it('should use custom format function', () => {
       transport = new StreamTransport({
         stream: mockStream,
-        format: (entry) => `[${entry.level}] ${entry.msg}`
+        format: (entry) => `[${entry.level}] ${entry.msg}`,
       });
 
       transport.write({
         level: 'error',
         time: Date.now(),
-        msg: 'Custom format'
+        msg: 'Custom format',
       });
 
       expect(mockStream.data[0]).toBe('[error] Custom format\n');
@@ -172,11 +172,11 @@ describe('Transports', () => {
       console.error = (...args: any[]) => errors.push(args);
 
       transport = new StreamTransport({ stream: errorStream });
-      
+
       // Simulate stream error
       errorStream.emit('error', new Error('Stream error'));
 
-      expect(errors.some(e => e[0] === 'Stream write error:')).toBe(true);
+      expect(errors.some((e) => e[0] === 'Stream write error:')).toBe(true);
 
       console.error = originalError;
     });
@@ -184,13 +184,13 @@ describe('Transports', () => {
     it('should handle different formatters', () => {
       transport = new StreamTransport({
         stream: mockStream,
-        format: (entry) => `level=${entry.level} msg="${entry.msg}"`
+        format: (entry) => `level=${entry.level} msg="${entry.msg}"`,
       });
 
       transport.write({
         level: 'info',
         time: Date.now(),
-        msg: 'Custom format test'
+        msg: 'Custom format test',
       });
 
       const output = mockStream.data[0];
@@ -200,13 +200,13 @@ describe('Transports', () => {
 
     it('should handle JSON format by default', () => {
       transport = new StreamTransport({
-        stream: mockStream
+        stream: mockStream,
       });
 
       transport.write({
         level: 'warn',
         time: Date.now(),
-        msg: 'JSON test'
+        msg: 'JSON test',
       });
 
       const output = mockStream.data[0];
@@ -223,18 +223,20 @@ describe('Transports', () => {
     beforeAll(async () => {
       server = createServer((req, res) => {
         let body = '';
-        req.on('data', chunk => body += chunk);
+        req.on('data', (chunk) => (body += chunk));
         req.on('end', () => {
           receivedRequests.push({ body: JSON.parse(body) });
           res.writeHead(200);
           res.end();
         });
       });
-      await new Promise<void>(resolve => server.listen(0, resolve));
+      await new Promise<void>((resolve) => server.listen(0, resolve));
     });
 
     afterAll(async () => {
-      await new Promise<void>((resolve, reject) => server.close(err => (err ? reject(err) : resolve())));
+      await new Promise<void>((resolve, reject) =>
+        server.close((err) => (err ? reject(err) : resolve()))
+      );
     });
 
     beforeEach(() => {
@@ -243,7 +245,7 @@ describe('Transports', () => {
       transport = new HTTPTransport({
         url: `http://localhost:${port}/logs`,
         batchSize: 2,
-        flushInterval: 100
+        flushInterval: 100,
       });
     });
 
@@ -256,7 +258,7 @@ describe('Transports', () => {
       transport.write({ level: 'info', time: Date.now(), msg: 'Log 2' });
 
       // Wait for batch to be sent
-      await new Promise(resolve => setTimeout(resolve, 150));
+      await new Promise((resolve) => setTimeout(resolve, 150));
 
       expect(receivedRequests).toHaveLength(1);
       expect(receivedRequests[0].body.logs).toHaveLength(2);
@@ -267,7 +269,7 @@ describe('Transports', () => {
       transport.write({ level: 'info', time: Date.now(), msg: 'Single log' });
 
       // Wait for flush interval
-      await new Promise(resolve => setTimeout(resolve, 150));
+      await new Promise((resolve) => setTimeout(resolve, 150));
 
       expect(receivedRequests).toHaveLength(1);
       expect(receivedRequests[0].body.logs).toHaveLength(1);
@@ -283,16 +285,16 @@ describe('Transports', () => {
         url: 'http://127.0.0.1:1/logs',
         retry: {
           attempts: 2,
-          delay: 10
+          delay: 10,
         },
-        flushInterval: 50
+        flushInterval: 50,
       });
 
       errorTransport.write({ level: 'error', time: Date.now(), msg: 'Test error' });
 
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, 200));
 
-      expect(errors.some(e => e[0] === 'Failed to send logs after retries:')).toBe(true);
+      expect(errors.some((e) => e[0] === 'Failed to send logs after retries:')).toBe(true);
 
       console.error = originalError;
       await errorTransport.close();
@@ -304,7 +306,7 @@ describe('Transports', () => {
         res.end('Internal Server Error');
       });
 
-      await new Promise<void>(resolve => errorServer.listen(0, resolve));
+      await new Promise<void>((resolve) => errorServer.listen(0, resolve));
       const errorPort = (errorServer.address() as any).port;
 
       const originalError = console.error;
@@ -315,20 +317,20 @@ describe('Transports', () => {
         url: `http://localhost:${errorPort}/logs`,
         retry: {
           attempts: 1,
-          delay: 10
+          delay: 10,
         },
-        flushInterval: 50
+        flushInterval: 50,
       });
 
       errorTransport.write({ level: 'error', time: Date.now(), msg: 'Test' });
 
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
 
-      expect(errors.some(e => e[0] === 'Failed to send logs after retries:')).toBe(true);
+      expect(errors.some((e) => e[0] === 'Failed to send logs after retries:')).toBe(true);
 
       console.error = originalError;
       await errorTransport.close();
-      await new Promise<void>(resolve => errorServer.close(() => resolve()));
+      await new Promise<void>((resolve) => errorServer.close(() => resolve()));
     });
 
     it('should handle request timeout', async () => {
@@ -336,7 +338,7 @@ describe('Transports', () => {
         // Don't respond to simulate timeout
       });
 
-      await new Promise<void>(resolve => timeoutServer.listen(0, resolve));
+      await new Promise<void>((resolve) => timeoutServer.listen(0, resolve));
       const timeoutPort = (timeoutServer.address() as any).port;
 
       const originalError = console.error;
@@ -348,26 +350,26 @@ describe('Transports', () => {
         timeout: 50,
         retry: {
           attempts: 1,
-          delay: 10
+          delay: 10,
         },
-        flushInterval: 50
+        flushInterval: 50,
       });
 
       timeoutTransport.write({ level: 'info', time: Date.now(), msg: 'Timeout test' });
 
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, 200));
 
-      expect(errors.some(e => e[0] === 'Failed to send logs after retries:')).toBe(true);
+      expect(errors.some((e) => e[0] === 'Failed to send logs after retries:')).toBe(true);
 
       console.error = originalError;
       await timeoutTransport.close();
-      await new Promise<void>(resolve => timeoutServer.close(() => resolve()));
+      await new Promise<void>((resolve) => timeoutServer.close(() => resolve()));
     });
 
     it('should handle HTTPS URLs', async () => {
       const httpsTransport = new HTTPTransport({
         url: 'https://example.com/logs',
-        flushInterval: 1000000 // Don't auto-flush
+        flushInterval: 1000000, // Don't auto-flush
       });
 
       // Just verify it initializes correctly with HTTPS
@@ -377,37 +379,40 @@ describe('Transports', () => {
 
     it('should use custom headers', async () => {
       const customServer = createServer((req, res) => {
-        receivedRequests.push({ 
+        receivedRequests.push({
           headers: req.headers,
-          body: ''
+          body: '',
         });
         res.writeHead(200);
         res.end();
       });
 
-      await new Promise<void>(resolve => customServer.listen(0, resolve));
+      await new Promise<void>((resolve) => customServer.listen(0, resolve));
       const customPort = (customServer.address() as any).port;
 
       const customTransport = new HTTPTransport({
         url: `http://localhost:${customPort}/logs`,
         headers: {
           'X-Custom-Header': 'test-value',
-          'Authorization': 'Bearer token'
+          Authorization: 'Bearer token',
         },
-        flushInterval: 50
+        flushInterval: 50,
       });
 
       customTransport.write({ level: 'info', time: Date.now(), msg: 'Test' });
 
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
 
-      expect(receivedRequests.some(req => 
-        req.headers['x-custom-header'] === 'test-value' &&
-        req.headers['authorization'] === 'Bearer token'
-      )).toBe(true);
+      expect(
+        receivedRequests.some(
+          (req) =>
+            req.headers['x-custom-header'] === 'test-value' &&
+            req.headers['authorization'] === 'Bearer token'
+        )
+      ).toBe(true);
 
       await customTransport.close();
-      await new Promise<void>(resolve => customServer.close(() => resolve()));
+      await new Promise<void>((resolve) => customServer.close(() => resolve()));
     });
 
     it('should handle retry with backoff', async () => {
@@ -423,7 +428,7 @@ describe('Transports', () => {
         }
       });
 
-      await new Promise<void>(resolve => retryServer.listen(0, resolve));
+      await new Promise<void>((resolve) => retryServer.listen(0, resolve));
       const retryPort = (retryServer.address() as any).port;
 
       const retryTransport = new HTTPTransport({
@@ -431,34 +436,34 @@ describe('Transports', () => {
         retry: {
           attempts: 3,
           delay: 10,
-          backoff: 2
+          backoff: 2,
         },
-        flushInterval: 50
+        flushInterval: 50,
       });
 
       retryTransport.write({ level: 'info', time: Date.now(), msg: 'Retry test' });
 
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, 200));
 
       expect(attemptCount).toBe(3);
 
       await retryTransport.close();
-      await new Promise<void>(resolve => retryServer.close(() => resolve()));
+      await new Promise<void>((resolve) => retryServer.close(() => resolve()));
     });
 
     it('should not write when closed', async () => {
       const closedTransport = new HTTPTransport({
         url: `http://localhost:${(server.address() as any).port}/logs`,
-        flushInterval: 100
+        flushInterval: 100,
       });
 
       await closedTransport.close();
-      
+
       // Should not write when closed
       closedTransport.write({ level: 'info', time: Date.now(), msg: 'Should not send' });
 
-      await new Promise(resolve => setTimeout(resolve, 150));
-      
+      await new Promise((resolve) => setTimeout(resolve, 150));
+
       // Should have no requests
       expect(receivedRequests).toHaveLength(0);
     });
@@ -467,13 +472,13 @@ describe('Transports', () => {
       const batchTransport = new HTTPTransport({
         url: `http://localhost:${(server.address() as any).port}/logs`,
         batchSize: 2,
-        flushInterval: 10000 // Very long interval
+        flushInterval: 10000, // Very long interval
       });
 
       batchTransport.write({ level: 'info', time: Date.now(), msg: 'First' });
       batchTransport.write({ level: 'info', time: Date.now(), msg: 'Second' });
 
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(receivedRequests).toHaveLength(1);
       expect(receivedRequests[0].body.logs).toHaveLength(2);
@@ -485,16 +490,16 @@ describe('Transports', () => {
       const port = (server.address() as any).port;
       const transport = new HTTPTransport({
         url: `http://localhost:${port}/logs`,
-        flushInterval: 100
+        flushInterval: 100,
       });
 
       await transport.close();
-      
+
       // Write should return early due to closed state (line 48)
       transport.write({ level: 'info', time: Date.now(), msg: 'Should not send' });
 
-      await new Promise(resolve => setTimeout(resolve, 150));
-      
+      await new Promise((resolve) => setTimeout(resolve, 150));
+
       expect(receivedRequests).toHaveLength(0);
     });
 
@@ -503,14 +508,14 @@ describe('Transports', () => {
       const transport = new HTTPTransport({
         url: `http://localhost:${port}/logs`,
         batchSize: 1, // Small batch
-        flushInterval: 10000 // Long interval
+        flushInterval: 10000, // Long interval
       });
 
       // This should trigger immediate flush due to batch size (line 52-54)
       transport.write({ level: 'info', time: Date.now(), msg: 'Immediate flush' });
 
-      await new Promise(resolve => setTimeout(resolve, 50));
-      
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
       expect(receivedRequests).toHaveLength(1);
       expect(receivedRequests[0].body.logs[0].msg).toBe('Immediate flush');
 
@@ -526,7 +531,7 @@ describe('Transports', () => {
     beforeEach(() => {
       // Clean up any existing test files first
       if (fs.existsSync(testDir)) {
-        fs.readdirSync(testDir).forEach(file => {
+        fs.readdirSync(testDir).forEach((file) => {
           fs.unlinkSync(path.join(testDir, file));
         });
       } else {
@@ -544,7 +549,7 @@ describe('Transports', () => {
       }
       // Clean up test files
       if (fs.existsSync(testDir)) {
-        fs.readdirSync(testDir).forEach(file => {
+        fs.readdirSync(testDir).forEach((file) => {
           try {
             fs.unlinkSync(path.join(testDir, file));
           } catch {
@@ -562,18 +567,18 @@ describe('Transports', () => {
     it('should write logs to file', async () => {
       transport = new FileTransport({
         filename: testFile,
-        flushInterval: 100
+        flushInterval: 100,
       });
 
       transport.write({ level: 'info', time: Date.now(), msg: 'File log 1' });
       transport.write({ level: 'error', time: Date.now(), msg: 'File log 2' });
 
-      await new Promise(resolve => setTimeout(resolve, 150));
+      await new Promise((resolve) => setTimeout(resolve, 150));
       await transport.close();
 
       const content = fs.readFileSync(testFile, 'utf-8');
       const lines = content.trim().split('\n');
-      
+
       expect(lines).toHaveLength(2);
       expect(JSON.parse(lines[0]).msg).toBe('File log 1');
       expect(JSON.parse(lines[1]).msg).toBe('File log 2');
@@ -583,17 +588,17 @@ describe('Transports', () => {
       transport = new FileTransport({
         filename: testFile,
         maxSize: '100B',
-        flushInterval: 10
+        flushInterval: 10,
       });
 
       // Write enough data to trigger rotation
       for (let i = 0; i < 5; i++) {
-        transport.write({ 
-          level: 'info', 
-          time: Date.now(), 
-          msg: 'A'.repeat(30) 
+        transport.write({
+          level: 'info',
+          time: Date.now(),
+          msg: 'A'.repeat(30),
         });
-        await new Promise(resolve => setTimeout(resolve, 20));
+        await new Promise((resolve) => setTimeout(resolve, 20));
       }
 
       await transport.close();
@@ -606,12 +611,12 @@ describe('Transports', () => {
       transport = new FileTransport({
         filename: testFile,
         format: (entry) => `CUSTOM: ${entry.level} - ${entry.msg}\n`,
-        flushInterval: 50
+        flushInterval: 50,
       });
 
       transport.write({ level: 'info', time: Date.now(), msg: 'Test message' });
 
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
       await transport.close();
 
       const content = fs.readFileSync(testFile, 'utf-8');
@@ -622,7 +627,7 @@ describe('Transports', () => {
       // Test kilobytes
       transport = new FileTransport({
         filename: testFile,
-        maxSize: '1k'
+        maxSize: '1k',
       });
       expect((transport as any).maxSize).toBe(1024);
       await transport.close();
@@ -630,7 +635,7 @@ describe('Transports', () => {
       // Test megabytes
       transport = new FileTransport({
         filename: testFile,
-        maxSize: '2M'
+        maxSize: '2M',
       });
       expect((transport as any).maxSize).toBe(2 * 1024 * 1024);
       await transport.close();
@@ -638,7 +643,7 @@ describe('Transports', () => {
       // Test gigabytes
       transport = new FileTransport({
         filename: testFile,
-        maxSize: '1G'
+        maxSize: '1G',
       });
       expect((transport as any).maxSize).toBe(1024 * 1024 * 1024);
       await transport.close();
@@ -648,14 +653,14 @@ describe('Transports', () => {
       expect(() => {
         new FileTransport({
           filename: testFile,
-          maxSize: 'invalid'
+          maxSize: 'invalid',
         });
       }).toThrow('Invalid size format: invalid');
     });
 
     it('should handle write after close', async () => {
       transport = new FileTransport({
-        filename: testFile
+        filename: testFile,
       });
 
       await transport.close();
@@ -677,7 +682,7 @@ describe('Transports', () => {
       transport = new FileTransport({
         filename: testFile,
         bufferSize: 1000, // Large buffer to prevent auto-flush
-        flushInterval: 10000 // Long interval
+        flushInterval: 10000, // Long interval
       });
 
       // Wait for initialization
@@ -701,7 +706,7 @@ describe('Transports', () => {
       transport = new FileTransport({
         filename: testFile,
         maxSize: '1k',
-        flushInterval: 10000
+        flushInterval: 10000,
       });
 
       // Wait for async initialization to complete
@@ -716,9 +721,9 @@ describe('Transports', () => {
     it('should handle file stats error', async () => {
       // Create transport with non-existent file
       const nonExistentFile = path.join(testDir, 'non-existent.log');
-      
+
       transport = new FileTransport({
-        filename: nonExistentFile
+        filename: nonExistentFile,
       });
 
       // Should handle stat error gracefully
@@ -731,7 +736,7 @@ describe('Transports', () => {
       transport = new FileTransport({
         filename: testFile,
         bufferSize: 50, // Small buffer
-        flushInterval: 10000 // Long interval
+        flushInterval: 10000, // Long interval
       });
 
       // Wait for initialization
@@ -743,8 +748,8 @@ describe('Transports', () => {
       transport.write({ level: 'info', time: Date.now(), msg: longMessage });
 
       // Wait for auto-flush to complete
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
       // Close and ensure all data is written
       await transport.close();
 
@@ -752,6 +757,5 @@ describe('Transports', () => {
       const content = fs.readFileSync(testFile, 'utf-8');
       expect(content).toContain(longMessage);
     }, 20000); // 20 second timeout
-
   });
 });

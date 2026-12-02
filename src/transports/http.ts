@@ -57,7 +57,9 @@ export class HTTPTransport implements Transport {
     // Credentials in the URL (https://user:pass@host/) become Basic auth, as in a
     // browser or curl, unless an Authorization header is given explicitly.
     const credentials: Record<string, string> = {};
-    const hasAuthorization = Object.keys(options.headers ?? {}).some(name => name.toLowerCase() === 'authorization');
+    const hasAuthorization = Object.keys(options.headers ?? {}).some(
+      (name) => name.toLowerCase() === 'authorization'
+    );
     if ((url.username || url.password) && !hasAuthorization) {
       const user = decodeComponent(url.username);
       const password = decodeComponent(url.password);
@@ -71,19 +73,19 @@ export class HTTPTransport implements Transport {
       retry: { attempts: 3, delay: 1000, backoff: 2 },
       ...options,
       // User headers are added to (not substituted for) the JSON content type.
-      headers: { 'Content-Type': 'application/json', ...credentials, ...options.headers }
+      headers: { 'Content-Type': 'application/json', ...credentials, ...options.headers },
     };
-    
+
     this.startFlushTimer();
     registerBeforeExitFlush(this);
   }
 
   write(entry: LogEntry): void {
     if (this.closed) return;
-    
+
     // Serialize now so later mutations of logged objects do not change the entry.
     this.batch.push(safeStringify.stringify(entry));
-    
+
     if (this.batch.length >= (this.options.batchSize || 100)) {
       // flush() never rejects: sendWithRetry reports failures itself
       void this.flush();
@@ -116,21 +118,21 @@ export class HTTPTransport implements Transport {
   private async sendWithRetry(logs: string[]): Promise<void> {
     const retry = this.options.retry || { attempts: 3, delay: 1000 };
     let lastError: Error | undefined;
-    
+
     for (let attempt = 0; attempt < retry.attempts; attempt++) {
       try {
         await this.send(logs);
         return;
       } catch (err) {
         lastError = err as Error;
-        
+
         if (attempt < retry.attempts - 1) {
           const delay = retry.delay * Math.pow(retry.backoff || 1, attempt);
           await this.sleep(delay);
         }
       }
     }
-    
+
     console.error('Failed to send logs after retries:', lastError);
   }
 
@@ -139,9 +141,9 @@ export class HTTPTransport implements Transport {
       const url = new URL(this.options.url);
       const isHttps = url.protocol === 'https:';
       const request = isHttps ? httpsRequest : httpRequest;
-      
+
       const data = '{"logs":[' + logs.join(',') + ']}';
-      
+
       const reqOptions = {
         // URL keeps IPv6 literals in brackets ("[::1]"); http.request wants the bare address.
         hostname: url.hostname.startsWith('[') ? url.hostname.slice(1, -1) : url.hostname,
@@ -150,18 +152,18 @@ export class HTTPTransport implements Transport {
         method: this.options.method || 'POST',
         headers: {
           ...this.options.headers,
-          'Content-Length': Buffer.byteLength(data)
+          'Content-Length': Buffer.byteLength(data),
         },
-        timeout: this.options.timeout || 30000
+        timeout: this.options.timeout || 30000,
       };
-      
+
       const req = request(reqOptions, (res) => {
         let responseData = '';
-        
+
         res.on('data', (chunk) => {
           if (responseData.length < 1024) responseData += chunk;
         });
-        
+
         res.on('end', () => {
           if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
             resolve();
@@ -170,29 +172,29 @@ export class HTTPTransport implements Transport {
           }
         });
       });
-      
+
       req.on('error', reject);
       req.on('timeout', () => {
         req.destroy();
         reject(new Error('Request timeout'));
       });
-      
+
       req.write(data);
       req.end();
     });
   }
 
   private sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   async close(): Promise<void> {
     this.closed = true;
-    
+
     if (this.flushTimer) {
       clearInterval(this.flushTimer);
     }
-    
+
     await this.flush();
     unregisterBeforeExitFlush(this);
   }

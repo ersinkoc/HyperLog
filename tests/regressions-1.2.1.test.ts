@@ -9,7 +9,7 @@ function capture(redact: string[]): { logger: Logger; lines: Record<string, unkn
     type: 'memory',
     write(entry: LogEntry) {
       lines.push(JSON.parse(stringify.stringify(entry)) as Record<string, unknown>);
-    }
+    },
   };
   return { logger: new Logger({ redact, transports: [transport], timestamp: false }), lines };
 }
@@ -18,8 +18,11 @@ describe('redaction', () => {
   it('redacts keys inside Map values and Set elements', () => {
     const { logger, lines } = capture(['authorization', 'users.*.email']);
     logger.info({
-      headers: new Map([['authorization', 'Bearer secret'], ['accept', 'json']]),
-      users: new Set([{ email: 'a@example.com', id: 1 }])
+      headers: new Map([
+        ['authorization', 'Bearer secret'],
+        ['accept', 'json'],
+      ]),
+      users: new Set([{ email: 'a@example.com', id: 1 }]),
     });
     expect(lines[0].headers).toEqual({ authorization: '[REDACTED]', accept: 'json' });
     expect(lines[0].users).toEqual([{ email: '[REDACTED]', id: 1 }]);

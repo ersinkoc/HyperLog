@@ -41,7 +41,7 @@ export class MetricsAggregator {
     info: 0,
     warn: 0,
     error: 0,
-    fatal: 0
+    fatal: 0,
   };
   private totalCount: number = 0;
   private errorCount: number = 0;
@@ -66,7 +66,7 @@ export class MetricsAggregator {
 
     if (entry.level === 'error' || entry.level === 'fatal') {
       this.errorCount++;
-      
+
       if (entry.err?.message) {
         const errorKey = `${entry.err.name || 'Error'}: ${entry.err.message}`;
         const existing = this.errorMessages.get(errorKey);
@@ -120,11 +120,11 @@ export class MetricsAggregator {
   getSnapshot(): MetricsSnapshot {
     const now = Date.now();
     const duration = now - this.startTime;
-    
+
     // Calculate performance metrics
     const sortedDurations = [...this.durations].sort((a, b) => a - b);
     const performance: MetricsSnapshot['performance'] = {};
-    
+
     if (sortedDurations.length > 0) {
       performance.avgDuration = this.durationsSum / this.durationsCount;
       performance.p50Duration = this.percentile(sortedDurations, 0.5);
@@ -149,20 +149,20 @@ export class MetricsAggregator {
         total: this.totalCount,
         byLevel: { ...this.counts },
         errors: this.errorCount,
-        dropped: this.droppedCount
+        dropped: this.droppedCount,
       },
       performance,
       topErrors,
       throughput: {
         current: this.currentThroughput(now),
         avg: Math.round(avgThroughput),
-        max: this.maxThroughput
-      }
+        max: this.maxThroughput,
+      },
     };
-    
+
     // Reset metrics after snapshot
     this.reset();
-    
+
     return snapshot;
   }
 
@@ -174,7 +174,7 @@ export class MetricsAggregator {
       info: 0,
       warn: 0,
       error: 0,
-      fatal: 0
+      fatal: 0,
     };
     this.totalCount = 0;
     this.errorCount = 0;
@@ -200,7 +200,7 @@ export class MetricsAggregator {
     // Save durations before getSnapshot resets them
     const durationsSum = this.durationsSum;
     const durationsCount = this.durationsCount;
-    
+
     const snapshot = this.getSnapshot();
     const lines: string[] = [];
 
@@ -230,9 +230,15 @@ export class MetricsAggregator {
     if (snapshot.performance.avgDuration !== undefined) {
       lines.push(`# HELP ${prefix}_duration_milliseconds Log operation duration`);
       lines.push(`# TYPE ${prefix}_duration_milliseconds summary`);
-      lines.push(`${prefix}_duration_milliseconds{quantile="0.5"} ${snapshot.performance.p50Duration}`);
-      lines.push(`${prefix}_duration_milliseconds{quantile="0.95"} ${snapshot.performance.p95Duration}`);
-      lines.push(`${prefix}_duration_milliseconds{quantile="0.99"} ${snapshot.performance.p99Duration}`);
+      lines.push(
+        `${prefix}_duration_milliseconds{quantile="0.5"} ${snapshot.performance.p50Duration}`
+      );
+      lines.push(
+        `${prefix}_duration_milliseconds{quantile="0.95"} ${snapshot.performance.p95Duration}`
+      );
+      lines.push(
+        `${prefix}_duration_milliseconds{quantile="0.99"} ${snapshot.performance.p99Duration}`
+      );
       lines.push(`${prefix}_duration_milliseconds_sum ${durationsSum}`);
       lines.push(`${prefix}_duration_milliseconds_count ${durationsCount}`);
     }

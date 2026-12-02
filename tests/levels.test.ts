@@ -1,10 +1,10 @@
-import { 
-  LOG_LEVELS, 
-  LOG_LEVEL_NAMES, 
-  isValidLevel, 
-  getLevelValue, 
-  getLevelName, 
-  shouldLog 
+import {
+  LOG_LEVELS,
+  LOG_LEVEL_NAMES,
+  isValidLevel,
+  getLevelValue,
+  getLevelName,
+  shouldLog,
 } from '../src/core/levels';
 
 describe('Log Levels', () => {

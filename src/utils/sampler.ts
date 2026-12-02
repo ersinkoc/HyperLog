@@ -58,12 +58,14 @@ export class AdaptiveSampler extends Sampler {
   private minRate: number;
   private maxRate: number;
 
-  constructor(options: SamplerOptions & {
-    windowSize?: number;
-    targetRate?: number;
-    minRate?: number;
-    maxRate?: number;
-  }) {
+  constructor(
+    options: SamplerOptions & {
+      windowSize?: number;
+      targetRate?: number;
+      minRate?: number;
+      maxRate?: number;
+    }
+  ) {
     super(options);
     this.windowSize = options.windowSize || 1000;
     this.targetRate = options.targetRate || 1000; // logs per second

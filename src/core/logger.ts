@@ -41,7 +41,12 @@ function copyFields(target: Record<string, unknown>, source: Record<string, unkn
     }
     if (key === '__proto__') {
       // Plain assignment would replace the entry's prototype and drop the field.
-      Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+      Object.defineProperty(target, key, {
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     } else {
       target[key] = value;
     }
@@ -93,7 +98,7 @@ export class Logger {
       filter: options.filter || (() => true),
       sampling: options.sampling || { enabled: false, rate: 1, adaptive: false },
       rateLimit: options.rateLimit || { enabled: false, maxPerSecond: 10000 },
-      metrics: options.metrics || { enabled: false, interval: 60000 }
+      metrics: options.metrics || { enabled: false, interval: 60000 },
     };
     this._hostname = hostname();
     this._pid = process.pid;
@@ -104,11 +109,11 @@ export class Logger {
     }
 
     const transports = options.transports || [new ConsoleTransport({ pretty })];
-    transports.forEach(t => this.validateTransport(t));
+    transports.forEach((t) => this.validateTransport(t));
 
     this.shared = {
       transports,
-      contextStorage: new AsyncLocalStorage()
+      contextStorage: new AsyncLocalStorage(),
     };
 
     if (this.options.redact.length > 0) {
@@ -125,7 +130,7 @@ export class Logger {
     if (this.options.rateLimit.enabled) {
       this.shared.rateLimiter = new RateLimiter({
         maxPerSecond: this.options.rateLimit.maxPerSecond,
-        maxBurst: this.options.rateLimit.maxBurst
+        maxBurst: this.options.rateLimit.maxBurst,
       });
     }
 
@@ -268,7 +273,7 @@ export class Logger {
         try {
           const result = transport.write(entry);
           if (result instanceof Promise) {
-            result.catch(err => {
+            result.catch((err) => {
               console.error('Transport write error:', err);
             });
           }
@@ -294,7 +299,7 @@ export class Logger {
   child(context: Record<string, any>): Logger {
     const childOptions: LoggerOptions = {
       ...this.options,
-      context: { ...this.options.context, ...context }
+      context: { ...this.options.context, ...context },
     };
     sharedForChild = this.shared;
     try {
@@ -316,7 +321,7 @@ export class Logger {
         const duration = Date.now() - start;
         const data = { ...obj, duration };
         this.info(data, msg);
-      }
+      },
     };
   }
 
@@ -344,7 +349,7 @@ export class Logger {
   /** Waits until every transport has written out what it has buffered. */
   async flush(): Promise<void> {
     // eslint-disable-next-line @typescript-eslint/await-thenable -- transports may flush synchronously; Promise.all takes plain values too
-    await Promise.all(this.shared.transports.map(t => (t.flush ? t.flush() : undefined)));
+    await Promise.all(this.shared.transports.map((t) => (t.flush ? t.flush() : undefined)));
   }
 
   /**
@@ -375,7 +380,7 @@ export class Logger {
 
     await Promise.all(
       // eslint-disable-next-line @typescript-eslint/await-thenable -- transports may close synchronously; Promise.all takes plain values too
-      this.shared.transports.map(transport =>
+      this.shared.transports.map((transport) =>
         transport.close ? transport.close() : Promise.resolve()
       )
     );

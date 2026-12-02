@@ -11,7 +11,7 @@ function capture(redact: string[]): { logger: Logger; lines: Record<string, unkn
     type: 'memory',
     write(entry: LogEntry) {
       lines.push(JSON.parse(stringify.stringify(entry)) as Record<string, unknown>);
-    }
+    },
   };
   return { logger: new Logger({ redact, transports: [transport], timestamp: false }), lines };
 }
@@ -30,8 +30,8 @@ describe('redaction', () => {
       broken: {
         toJSON() {
           throw new Error('nope');
-        }
-      }
+        },
+      },
     });
     expect(lines[0].broken).toBe('[toJSON threw: nope]');
   });
@@ -45,18 +45,20 @@ describe('redaction', () => {
 });
 
 describe('HTTPTransport', () => {
-  async function listen(host: string): Promise<{ port: number; headers: IncomingHttpHeaders[]; close(): Promise<void> }> {
+  async function listen(
+    host: string
+  ): Promise<{ port: number; headers: IncomingHttpHeaders[]; close(): Promise<void> }> {
     const headers: IncomingHttpHeaders[] = [];
     const server = createServer((req, res) => {
       headers.push(req.headers);
       req.resume();
       req.on('end', () => res.end('ok'));
     });
-    await new Promise<void>(resolve => server.listen(0, host, resolve));
+    await new Promise<void>((resolve) => server.listen(0, host, resolve));
     return {
       port: (server.address() as AddressInfo).port,
       headers,
-      close: () => new Promise<void>(resolve => server.close(() => resolve()))
+      close: () => new Promise<void>((resolve) => server.close(() => resolve())),
     };
   }
 
@@ -77,7 +79,9 @@ describe('HTTPTransport', () => {
     const server = await listen('127.0.0.1');
     await send(`http://us%40er:p%3Ass@127.0.0.1:${server.port}/`);
     await server.close();
-    expect(server.headers[0].authorization).toBe('Basic ' + Buffer.from('us@er:p:ss').toString('base64'));
+    expect(server.headers[0].authorization).toBe(
+      'Basic ' + Buffer.from('us@er:p:ss').toString('base64')
+    );
   });
 
   it('keeps an explicit Authorization header and undecodable credentials as written', async () => {
@@ -85,9 +89,9 @@ describe('HTTPTransport', () => {
     await send(`http://u:p@127.0.0.1:${server.port}/`, { authorization: 'Bearer t' });
     await send(`http://%zz:x@127.0.0.1:${server.port}/`);
     await server.close();
-    expect(server.headers.map(h => h.authorization)).toEqual([
+    expect(server.headers.map((h) => h.authorization)).toEqual([
       'Bearer t',
-      'Basic ' + Buffer.from('%zz:x').toString('base64')
+      'Basic ' + Buffer.from('%zz:x').toString('base64'),
     ]);
   });
 });

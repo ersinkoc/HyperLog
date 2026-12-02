@@ -18,5 +18,8 @@ export interface FastifyReply {
 }
 
 export interface FastifyInstance {
-  addHook(name: string, hook: (request: FastifyRequest, reply: FastifyReply, error?: Error) => Promise<void>): void;
+  addHook(
+    name: string,
+    hook: (request: FastifyRequest, reply: FastifyReply, error?: Error) => Promise<void>
+  ): void;
 }

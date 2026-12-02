@@ -80,7 +80,10 @@ export class FileRotator {
   }
 
   /** Compresses a rotated file (when `compress` is set) and applies `maxFiles`. */
-  async compressAndCleanup(rotatedName: string | null, activeFilename: string = this.getFilename()): Promise<void> {
+  async compressAndCleanup(
+    rotatedName: string | null,
+    activeFilename: string = this.getFilename()
+  ): Promise<void> {
     if (rotatedName && this.options.compress) {
       await this.compressFile(rotatedName);
       await fs.unlink(rotatedName);
@@ -146,14 +149,12 @@ export class FileRotator {
     const pattern = this.ownFilePattern();
 
     const files = await fs.readdir(dir);
-    const logFiles = files
-      .filter(f => f !== active && pattern.test(f))
-      .map(f => join(dir, f));
+    const logFiles = files.filter((f) => f !== active && pattern.test(f)).map((f) => join(dir, f));
 
     const fileStats = await Promise.all(
-      logFiles.map(async f => ({
+      logFiles.map(async (f) => ({
         path: f,
-        mtime: (await fs.stat(f)).mtime
+        mtime: (await fs.stat(f)).mtime,
       }))
     );
 
@@ -164,9 +165,9 @@ export class FileRotator {
       const match = this.options.maxFiles.match(/^(\d+)d$/);
       if (match) {
         const days = parseInt(match[1]!, 10);
-        const cutoff = Date.now() - (days * 24 * 60 * 60 * 1000);
-        const filesToDelete = fileStats.filter(f => f.mtime.getTime() < cutoff);
-        await Promise.all(filesToDelete.map(f => fs.unlink(f.path)));
+        const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+        const filesToDelete = fileStats.filter((f) => f.mtime.getTime() < cutoff);
+        await Promise.all(filesToDelete.map((f) => fs.unlink(f.path)));
         return;
       }
     }
@@ -174,7 +175,7 @@ export class FileRotator {
     // Otherwise use numeric maxFiles as count
     const maxFiles = this.parseMaxFiles(this.options.maxFiles);
     const filesToDelete = fileStats.slice(maxFiles);
-    await Promise.all(filesToDelete.map(f => fs.unlink(f.path)));
+    await Promise.all(filesToDelete.map((f) => fs.unlink(f.path)));
   }
 
   private parseMaxFiles(maxFiles: number | string): number {

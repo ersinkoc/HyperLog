@@ -21,12 +21,12 @@ export interface SyslogTransportOptions {
 
 // Syslog severity levels mapping
 const SYSLOG_SEVERITY: Record<LogLevel, number> = {
-  trace: 7,   // Debug
-  debug: 7,   // Debug
-  info: 6,    // Informational
-  warn: 4,    // Warning
-  error: 3,   // Error
-  fatal: 2    // Critical
+  trace: 7, // Debug
+  debug: 7, // Debug
+  info: 6, // Informational
+  warn: 4, // Warning
+  error: 3, // Error
+  fatal: 2, // Critical
 };
 
 // Syslog facilities
@@ -50,7 +50,7 @@ export const SYSLOG_FACILITY = {
   LOCAL4: 20,
   LOCAL5: 21,
   LOCAL6: 22,
-  LOCAL7: 23
+  LOCAL7: 23,
 };
 
 export class SyslogTransport implements Transport {
@@ -70,9 +70,9 @@ export class SyslogTransport implements Transport {
       facility: SYSLOG_FACILITY.LOCAL0,
       tag: 'hyperlog',
       rfc3164: true,
-      ...options
+      ...options,
     };
-    
+
     this.hostname = hostname();
     this.connect();
   }
@@ -83,7 +83,7 @@ export class SyslogTransport implements Transport {
       // A UDP socket must not keep the process alive after the application is done.
       this.socket.unref();
       this.connected = true;
-      
+
       this.socket.on('error', (err) => {
         console.error('Syslog socket error:', err);
         this.connected = false;
@@ -113,14 +113,14 @@ export class SyslogTransport implements Transport {
     const severity = SYSLOG_SEVERITY[entry.level];
     const facility = this.options.facility ?? SYSLOG_FACILITY.LOCAL0;
     const priority = facility * 8 + severity;
-    
+
     if (this.options.rfc3164) {
       // RFC3164 format: <priority>timestamp hostname tag[pid]: message
       const timestamp = this.formatRFC3164Timestamp(entry.time);
       const pid = entry.pid || process.pid;
       const tag = this.options.tag;
       const message = this.formatMessage(entry);
-      
+
       return `<${priority}>${timestamp} ${this.hostname} ${tag}[${pid}]: ${message}`;
     } else {
       // RFC5424 format (structured data)
@@ -130,15 +130,27 @@ export class SyslogTransport implements Transport {
 
   private formatRFC3164Timestamp(time: number | undefined): string {
     const date = new Date(time ?? Date.now());
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
-                   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+
     const month = months[date.getMonth()];
     const day = date.getDate().toString().padStart(2, ' ');
     const hours = date.getHours().toString().padStart(2, '0');
     const minutes = date.getMinutes().toString().padStart(2, '0');
     const seconds = date.getSeconds().toString().padStart(2, '0');
-    
+
     return `${month} ${day} ${hours}:${minutes}:${seconds}`;
   }
 
@@ -149,38 +161,49 @@ export class SyslogTransport implements Transport {
     const appName = this.options.tag;
     const procId = entry.pid || process.pid;
     const msgId = entry.level;
-    
+
     // Structured data
     const structuredData = this.formatStructuredData(entry);
-    
+
     // Message
     const message = this.formatMessage(entry);
-    
+
     return `<${priority}>${version} ${timestamp} ${hostname} ${appName} ${procId} ${msgId} ${structuredData} ${message}`;
   }
 
   private formatStructuredData(entry: LogEntry): string {
-    const { level: _, time: __, msg: ___, err, hostname: ____, pid: _____, name: ______, ...meta } = entry;
-    
+    const {
+      level: _,
+      time: __,
+      msg: ___,
+      err,
+      hostname: ____,
+      pid: _____,
+      name: ______,
+      ...meta
+    } = entry;
+
     if (Object.keys(meta).length === 0 && !err) {
       return '-'; // No structured data
     }
-    
+
     const elements: string[] = [];
-    
+
     // Add metadata
     if (Object.keys(meta).length > 0) {
       const params = Object.keys(meta)
-        .map(key => `${this.formatSDName(key)}="${this.escapeSDParam(this.stringValue(meta[key]))}"`)
+        .map(
+          (key) => `${this.formatSDName(key)}="${this.escapeSDParam(this.stringValue(meta[key]))}"`
+        )
         .join(' ');
       elements.push(`[meta@32473 ${params}]`);
     }
-    
+
     // Add error data
     if (err) {
       const errorParams = [
         `name="${this.escapeSDParam(err.name || 'Error')}"`,
-        `message="${this.escapeSDParam(err.message || '')}"`
+        `message="${this.escapeSDParam(err.message || '')}"`,
       ];
       if ('code' in err && err.code) {
         // eslint-disable-next-line @typescript-eslint/no-base-to-string -- Node.js error codes are strings or numbers
@@ -188,13 +211,15 @@ export class SyslogTransport implements Transport {
       }
       elements.push(`[error@32473 ${errorParams.join(' ')}]`);
     }
-    
+
     return elements.join('');
   }
 
   private stringValue(value: unknown): string {
     const normalized: unknown = safeStringify.normalize(value);
-    return typeof normalized === 'object' && normalized !== null ? JSON.stringify(normalized) : String(normalized);
+    return typeof normalized === 'object' && normalized !== null
+      ? JSON.stringify(normalized)
+      : String(normalized);
   }
 
   /** RFC 5424 PARAM-NAME: 1-32 printable US-ASCII characters except '=', ' ', ']' and '"'. */
@@ -206,10 +231,7 @@ export class SyslogTransport implements Transport {
   private escapeSDParam(value: string): string {
     // Escape the RFC 5424 specials first, then make control characters visible.
     return escapeControlChars(
-      value
-        .replace(/\\/g, '\\\\')
-        .replace(/"/g, '\\"')
-        .replace(/]/g, '\\]')
+      value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/]/g, '\\]')
     );
   }
 
@@ -218,17 +240,17 @@ export class SyslogTransport implements Transport {
       // A raw newline would let a message forge extra lines in the syslog file.
       return escapeControlChars(String(entry.msg));
     }
-    
+
     const { level: _, time: __, hostname: ___, pid: ____, name: _____, err, ...meta } = entry;
-    
+
     if (err) {
       return escapeControlChars(`${err.name || 'Error'}: ${err.message || 'Unknown error'}`);
     }
-    
+
     if (Object.keys(meta).length > 0) {
       return safeStringify.stringify(meta);
     }
-    
+
     return 'Log entry';
   }
 

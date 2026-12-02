@@ -6,7 +6,7 @@ export const LOG_LEVELS: Record<LogLevel, number> = {
   info: 30,
   warn: 40,
   error: 50,
-  fatal: 60
+  fatal: 60,
 };
 
 export const LOG_LEVEL_NAMES: Record<number, LogLevel> = {
@@ -15,7 +15,7 @@ export const LOG_LEVEL_NAMES: Record<number, LogLevel> = {
   30: 'info',
   40: 'warn',
   50: 'error',
-  60: 'fatal'
+  60: 'fatal',
 };
 
 export function isValidLevel(level: unknown): level is LogLevel {
@@ -25,7 +25,9 @@ export function isValidLevel(level: unknown): level is LogLevel {
 /** Throws a descriptive error unless `level` is one of the six log level names. */
 export function assertValidLevel(level: unknown, what = 'log level'): asserts level is LogLevel {
   if (!isValidLevel(level)) {
-    throw new Error(`Invalid ${what}: ${String(level)} (expected one of ${Object.keys(LOG_LEVELS).join(', ')})`);
+    throw new Error(
+      `Invalid ${what}: ${String(level)} (expected one of ${Object.keys(LOG_LEVELS).join(', ')})`
+    );
   }
 }
 

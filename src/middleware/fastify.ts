@@ -23,7 +23,7 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
     includeBody = false,
     includeQuery = true,
     includeHeaders = [],
-    customProps
+    customProps,
   } = options;
 
   if (!logger) {
@@ -35,10 +35,11 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
     // Add request ID generation
     // eslint-disable-next-line @typescript-eslint/require-await -- Fastify treats a non-async hook as callback-style (it would wait for a `done` argument)
     fastify.addHook('onRequest', async (request, reply) => {
-      const requestId = (request.headers['x-request-id'] as string) || 
-                       (request.headers['x-correlation-id'] as string) || 
-                       generateRequestId();
-      
+      const requestId =
+        (request.headers['x-request-id'] as string) ||
+        (request.headers['x-correlation-id'] as string) ||
+        generateRequestId();
+
       (request as LoggedRequest).requestId = requestId;
       reply.header('x-request-id', requestId);
     });
@@ -47,7 +48,7 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
     // eslint-disable-next-line @typescript-eslint/require-await -- Fastify treats a non-async hook as callback-style (it would wait for a `done` argument)
     fastify.addHook('preHandler', async (request, reply) => {
       // Skip excluded paths
-      if (excludePaths.some(path => request.url.startsWith(path))) {
+      if (excludePaths.some((path) => request.url.startsWith(path))) {
         return;
       }
 
@@ -61,7 +62,7 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
         url: request.url,
         ip: request.ip,
         hostname: request.hostname,
-        userAgent: request.headers['user-agent']
+        userAgent: request.headers['user-agent'],
       });
 
       // Attach logger to request
@@ -71,7 +72,7 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
       const requestData: Record<string, unknown> = {
         method: request.method,
         url: request.url,
-        ip: request.ip
+        ip: request.ip,
       };
 
       if (includeQuery && request.query && Object.keys(request.query as object).length > 0) {
@@ -84,7 +85,7 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
 
       if (includeHeaders.length > 0) {
         requestData.headers = {};
-        includeHeaders.forEach(header => {
+        includeHeaders.forEach((header) => {
           const value = request.headers[header.toLowerCase()];
           if (value) {
             (requestData.headers as Record<string, string | string[]>)[header] = value;
@@ -104,7 +105,7 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
     fastify.addHook('onResponse', async (request, reply) => {
       const requestLogger = (reply as LoggedReply).logger;
       const startTime = (reply as LoggedReply).startTime;
-      
+
       if (!requestLogger || !startTime) {
         return;
       }
@@ -112,7 +113,7 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
       const duration = Date.now() - startTime;
       const responseData: Record<string, unknown> = {
         statusCode: reply.statusCode,
-        duration
+        duration,
       };
 
       const contentLength = reply.getHeader('content-length');
@@ -124,9 +125,7 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
         Object.assign(responseData, customProps(request, reply));
       }
 
-      const level = reply.statusCode >= 500 ? 'error' : 
-                   reply.statusCode >= 400 ? 'warn' : 
-                   'info';
+      const level = reply.statusCode >= 500 ? 'error' : reply.statusCode >= 400 ? 'warn' : 'info';
 
       requestLogger[level](responseData, 'Request completed');
     });
@@ -137,10 +136,13 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
       // Fastify always sets request.log to its own logger, so use the one stored by
       // the preHandler hook (absent when the error happened before it ran).
       const requestLogger = (reply as LoggedReply).logger || logger;
-      requestLogger.error({ 
-        err: error,
-        statusCode: reply.statusCode 
-      }, 'Request error');
+      requestLogger.error(
+        {
+          err: error,
+          statusCode: reply.statusCode,
+        },
+        'Request error'
+      );
     });
   };
 
@@ -148,7 +150,8 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
   // the hooks inside the plugin's own context and routes registered on the
   // application are never logged.
   (plugin as unknown as Record<symbol, unknown>)[Symbol.for('skip-override')] = true;
-  (plugin as unknown as Record<symbol, unknown>)[Symbol.for('fastify.display-name')] = '@oxog/hyperlog';
+  (plugin as unknown as Record<symbol, unknown>)[Symbol.for('fastify.display-name')] =
+    '@oxog/hyperlog';
   return plugin;
 }
 

@@ -13,15 +13,15 @@ if (argv.includes('-f') || argv.includes('--follow')) {
 }
 
 runCli(argv, {
-  out: line => process.stdout.write(line + '\n'),
-  err: line => process.stderr.write(line + '\n'),
+  out: (line) => process.stdout.write(line + '\n'),
+  err: (line) => process.stderr.write(line + '\n'),
   colors: Boolean(process.stdout.isTTY) && !('NO_COLOR' in process.env),
-  signal: controller.signal
+  signal: controller.signal,
 }).then(
-  code => {
+  (code) => {
     process.exitCode = code;
   },
-  err => {
+  (err) => {
     process.stderr.write(String(err) + '\n');
     process.exitCode = 1;
   }

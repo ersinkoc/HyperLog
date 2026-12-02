@@ -18,7 +18,7 @@ describe('Logger', () => {
   beforeEach(() => {
     mockStream = new MockStream();
     logger = new Logger({
-      transports: [new StreamTransport({ stream: mockStream })]
+      transports: [new StreamTransport({ stream: mockStream })],
     });
   });
 
@@ -50,7 +50,7 @@ describe('Logger', () => {
       logger.info('info message');
       logger.warn('warn message');
       logger.error('error message');
-      
+
       expect(mockStream.logs.length).toBe(2);
       expect(JSON.parse(mockStream.logs[0]).level).toBe('warn');
       expect(JSON.parse(mockStream.logs[1]).level).toBe('error');
@@ -90,7 +90,7 @@ describe('Logger', () => {
   describe('timers', () => {
     it('should measure duration', async () => {
       const timer = logger.startTimer();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await new Promise((resolve) => setTimeout(resolve, 10));
       timer.done({ operation: 'test' }, 'operation complete');
       const log = JSON.parse(mockStream.logs[0]);
       expect(log.operation).toBe('test');
@@ -103,15 +103,15 @@ describe('Logger', () => {
     it('should redact sensitive fields', () => {
       const sensitiveLogger = new Logger({
         transports: [new StreamTransport({ stream: mockStream })],
-        redact: ['password', 'token']
+        redact: ['password', 'token'],
       });
-      
-      sensitiveLogger.info({ 
-        user: 'john', 
+
+      sensitiveLogger.info({
+        user: 'john',
         password: 'secret123',
-        data: { token: 'abc123' }
+        data: { token: 'abc123' },
       });
-      
+
       const log = JSON.parse(mockStream.logs[0]);
       expect(log.password).toBe('[REDACTED]');
       expect(log.data.token).toBe('[REDACTED]');

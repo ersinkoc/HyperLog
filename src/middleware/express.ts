@@ -22,7 +22,7 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
     includeBody = false,
     includeQuery = true,
     includeHeaders = [],
-    customProps
+    customProps,
   } = options;
 
   if (!logger) {
@@ -31,14 +31,13 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
 
   return (req: Request, res: Response, next: NextFunction) => {
     // Skip excluded paths
-    if (excludePaths.some(path => req.path.startsWith(path))) {
+    if (excludePaths.some((path) => req.path.startsWith(path))) {
       return next();
     }
 
     const startTime = Date.now();
-    const requestId = req.headers['x-request-id'] || 
-                     req.headers['x-correlation-id'] || 
-                     generateRequestId();
+    const requestId =
+      req.headers['x-request-id'] || req.headers['x-correlation-id'] || generateRequestId();
 
     // Create request logger with context
     const requestLogger = logger.child({
@@ -47,7 +46,7 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
       url: req.url,
       path: req.path,
       ip: req.ip || req.socket.remoteAddress,
-      userAgent: req.headers['user-agent']
+      userAgent: req.headers['user-agent'],
     });
 
     // Attach logger to request
@@ -59,7 +58,7 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
       method: req.method,
       url: req.url,
       path: req.path || req.url,
-      ip: req.ip || req.socket?.remoteAddress
+      ip: req.ip || req.socket?.remoteAddress,
     };
 
     if (includeQuery && req.query && Object.keys(req.query as object).length > 0) {
@@ -67,7 +66,11 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
     }
 
     if (includeBody && req.body !== undefined) {
-      if (typeof req.body === 'object' && req.body !== null && Object.keys(req.body as object).length === 0) {
+      if (
+        typeof req.body === 'object' &&
+        req.body !== null &&
+        Object.keys(req.body as object).length === 0
+      ) {
         // Skip empty objects
       } else {
         requestData.body = sanitizeBody(req.body);
@@ -76,7 +79,7 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
 
     if (includeHeaders.length > 0) {
       requestData.headers = {};
-      includeHeaders.forEach(header => {
+      includeHeaders.forEach((header) => {
         const value = req.headers[header.toLowerCase()];
         if (value) {
           (requestData.headers as Record<string, string | string[]>)[header] = value;
@@ -92,16 +95,14 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
       const responseData: Record<string, unknown> = {
         statusCode: res.statusCode,
         duration,
-        contentLength: res.get('content-length')
+        contentLength: res.get('content-length'),
       };
 
       if (customProps) {
         Object.assign(responseData, customProps(req, res));
       }
 
-      const level = res.statusCode >= 500 ? 'error' : 
-                   res.statusCode >= 400 ? 'warn' : 
-                   'info';
+      const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
 
       requestLogger[level](responseData, 'Request completed');
     });

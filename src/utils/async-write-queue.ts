@@ -22,7 +22,7 @@ export class AsyncWriteQueue {
   constructor(options: AsyncWriteQueueOptions = {}) {
     this.highWaterMark = options.highWaterMark || 1000;
     this.concurrency = options.concurrency || 1;
-    this.onError = options.onError || (err => console.error('Queue processing error:', err));
+    this.onError = options.onError || ((err) => console.error('Queue processing error:', err));
   }
 
   enqueue(item: QueueItem): boolean {
@@ -50,7 +50,7 @@ export class AsyncWriteQueue {
       this.activeCount++;
       Promise.resolve()
         .then(() => handler(item))
-        .catch(err => this.onError(err))
+        .catch((err) => this.onError(err))
         .finally(() => {
           this.activeCount--;
           if (this.queue.length > 0) {
@@ -72,7 +72,7 @@ export class AsyncWriteQueue {
       return;
     }
 
-    return new Promise(resolve => {
+    return new Promise((resolve) => {
       this.drainCallbacks.push(resolve);
     });
   }
@@ -80,7 +80,7 @@ export class AsyncWriteQueue {
   private notifyDrain(): void {
     const callbacks = this.drainCallbacks.slice();
     this.drainCallbacks = [];
-    callbacks.forEach(cb => cb());
+    callbacks.forEach((cb) => cb());
   }
 
   size(): number {

@@ -3,7 +3,7 @@ const MAX_DEPTH = 20;
 
 function isSensitive(key: string): boolean {
   const lower = key.toLowerCase();
-  return SENSITIVE_FIELDS.some(field => lower.includes(field));
+  return SENSITIVE_FIELDS.some((field) => lower.includes(field));
 }
 
 /**
@@ -36,7 +36,12 @@ function copy(value: unknown, ancestors: unknown[], depth: number): unknown {
       }
       const result = isSensitive(key) ? '[REDACTED]' : copy(item, ancestors, depth + 1);
       if (key === '__proto__') {
-        Object.defineProperty(out, key, { value: result, enumerable: true, writable: true, configurable: true });
+        Object.defineProperty(out, key, {
+          value: result,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       } else {
         out[key] = result;
       }

@@ -19,7 +19,7 @@ export class ErrorSerializer {
     if (!err) {
       return err;
     }
-    
+
     if (typeof err !== 'object') {
       return err;
     }
@@ -35,7 +35,7 @@ export class ErrorSerializer {
     const serialized: Record<string, unknown> = {
       message: read(err, 'message') || 'Unknown error',
       name: read(err, 'name') || 'Error',
-      stack: read(err, 'stack')
+      stack: read(err, 'stack'),
     };
 
     if ('code' in err) {
@@ -83,7 +83,7 @@ export class ErrorSerializer {
     if (!stack) return stack;
 
     const lines = stack.split('\n');
-    const enhanced = lines.map(line => {
+    const enhanced = lines.map((line) => {
       if (line.includes('node_modules')) {
         return `\x1b[90m${line}\x1b[0m`;
       }

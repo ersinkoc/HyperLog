@@ -10,7 +10,7 @@ import {
   SafeStringify,
   AdaptiveSampler,
   MetricsAggregator,
-  RingBuffer
+  RingBuffer,
 } from '../src';
 import { Redactor } from '../src/core/redactor';
 import { sanitizeBody } from '../src/middleware/sanitize-body';
@@ -20,24 +20,48 @@ const silence = () => vi.spyOn(console, 'error').mockImplementation(() => undefi
 describe('StreamTransport edge cases', () => {
   it('reports write callback errors and formatter errors without throwing', async () => {
     const spy = silence();
-    const failing = new Writable({ write(_c, _e, cb) { cb(new Error('disk full')); } });
+    const failing = new Writable({
+      write(_c, _e, cb) {
+        cb(new Error('disk full'));
+      },
+    });
     failing.on('error', () => undefined);
     const t = new StreamTransport({ stream: failing });
     t.write({ level: 'info', time: 1, msg: 'x' });
-    const throwing = new StreamTransport({ stream: new Writable({ write(_c, _e, cb) { cb(); } }), format: () => { throw new Error('format'); } });
+    const throwing = new StreamTransport({
+      stream: new Writable({
+        write(_c, _e, cb) {
+          cb();
+        },
+      }),
+      format: () => {
+        throw new Error('format');
+      },
+    });
     throwing.write({ level: 'info', time: 1 });
-    await new Promise(r => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
     expect(spy).toHaveBeenCalledWith('Stream write error:', expect.any(Error));
     spy.mockRestore();
   });
 
   it('close() resolves for destroyed streams, streams that error on end, and end-less streams', async () => {
-    const destroyed = new Writable({ write(_c, _e, cb) { cb(); } });
+    const destroyed = new Writable({
+      write(_c, _e, cb) {
+        cb();
+      },
+    });
     destroyed.destroy();
     await new StreamTransport({ stream: destroyed }).close();
 
     const spy = silence();
-    const erroring = new Writable({ write(_c, _e, cb) { cb(); }, final(cb) { cb(new Error('final failed')); } });
+    const erroring = new Writable({
+      write(_c, _e, cb) {
+        cb();
+      },
+      final(cb) {
+        cb(new Error('final failed'));
+      },
+    });
     await new StreamTransport({ stream: erroring }).close();
     expect(spy).toHaveBeenCalledWith('Stream write error:', expect.any(Error));
     spy.mockRestore();
@@ -67,7 +91,7 @@ describe('SyslogTransport edge cases', () => {
 
     const bad = new SyslogTransport({ host: 'invalid.invalid', port: 9 });
     bad.write({ level: 'info', time: 1, msg: 'x' });
-    await new Promise(r => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, 300));
     await bad.close();
     spy.mockRestore();
   });
@@ -76,7 +100,9 @@ describe('SyslogTransport edge cases', () => {
     const t = new SyslogTransport({ rfc3164: false, port: 9 });
     const fmt = (e: LogEntry) => (t as any).formatSyslogMessage(e) as string;
     expect(fmt({ level: 'info', time: 0 })).toMatch(/ info - Log entry$/);
-    expect(fmt({ level: 'error', time: 0, err: { name: '', message: '' } as any })).toMatch(/Error: Unknown error$/);
+    expect(fmt({ level: 'error', time: 0, err: { name: '', message: '' } as any })).toMatch(
+      /Error: Unknown error$/
+    );
     expect(fmt({ level: 'info', time: 0, a: 1 })).toMatch(/ \{"a":1\}$/);
     expect(fmt({ level: 'info', time: 0, '': 'x' })).toContain('_="x"');
     return t.close();
@@ -91,39 +117,65 @@ describe('HTTPTransport edge cases', () => {
       res.statusCode = calls < 2 ? 500 : 200;
       res.end('nope');
     });
-    await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     const port = (server.address() as any).port;
-    const t = new HTTPTransport({ url: `http://127.0.0.1:${port}/x?y=1`, method: 'PUT', retry: { attempts: 3, delay: 1, backoff: 2 } });
+    const t = new HTTPTransport({
+      url: `http://127.0.0.1:${port}/x?y=1`,
+      method: 'PUT',
+      retry: { attempts: 3, delay: 1, backoff: 2 },
+    });
     t.write({ level: 'info', time: 1, msg: 'x' });
     await t.close();
     expect(calls).toBe(2);
 
     const spy = silence();
-    const failing = new HTTPTransport({ url: `http://127.0.0.1:${port}/`, retry: { attempts: 1, delay: 1 } });
+    const failing = new HTTPTransport({
+      url: `http://127.0.0.1:${port}/`,
+      retry: { attempts: 1, delay: 1 },
+    });
     server.removeAllListeners('request');
-    server.on('request', (_req, res) => { res.statusCode = 503; res.end('down'); });
+    server.on('request', (_req, res) => {
+      res.statusCode = 503;
+      res.end('down');
+    });
     failing.write({ level: 'info', time: 1, msg: 'x' });
     await failing.close();
-    expect(spy).toHaveBeenCalledWith('Failed to send logs after retries:', expect.objectContaining({ message: 'HTTP 503: down' }));
+    expect(spy).toHaveBeenCalledWith(
+      'Failed to send logs after retries:',
+      expect.objectContaining({ message: 'HTTP 503: down' })
+    );
     spy.mockRestore();
-    await new Promise<void>(r => server.close(() => r()));
+    await new Promise<void>((r) => server.close(() => r()));
   });
 
   it('times out slow servers and supports https URLs', async () => {
-    const server = createServer(() => { /* never responds */ });
-    await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+    const server = createServer(() => {
+      /* never responds */
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     const port = (server.address() as any).port;
     const spy = silence();
-    const t = new HTTPTransport({ url: `http://127.0.0.1:${port}/`, timeout: 50, retry: { attempts: 1, delay: 1 } });
+    const t = new HTTPTransport({
+      url: `http://127.0.0.1:${port}/`,
+      timeout: 50,
+      retry: { attempts: 1, delay: 1 },
+    });
     t.write({ level: 'info', time: 1, msg: 'x' });
     await t.close();
-    expect(spy).toHaveBeenCalledWith('Failed to send logs after retries:', expect.objectContaining({ message: 'Request timeout' }));
-    const https = new HTTPTransport({ url: `https://127.0.0.1:${port}/`, timeout: 200, retry: { attempts: 1, delay: 1 } });
+    expect(spy).toHaveBeenCalledWith(
+      'Failed to send logs after retries:',
+      expect.objectContaining({ message: 'Request timeout' })
+    );
+    const https = new HTTPTransport({
+      url: `https://127.0.0.1:${port}/`,
+      timeout: 200,
+      retry: { attempts: 1, delay: 1 },
+    });
     https.write({ level: 'info', time: 1, msg: 'x' });
     await https.close();
     spy.mockRestore();
     server.closeAllConnections();
-    await new Promise<void>(r => server.close(() => r()));
+    await new Promise<void>((r) => server.close(() => r()));
   });
 
   it('drops writes after close', async () => {
@@ -136,38 +188,80 @@ describe('HTTPTransport edge cases', () => {
 
 describe('serializer edge cases', () => {
   it('handles proxies whose keys cannot be listed and non-Error throws', () => {
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers values thrown that are not Errors
-    const hostile = new Proxy({}, { ownKeys() { throw 'no keys'; } });
+    const hostile = new Proxy(
+      {},
+      {
+        ownKeys() {
+          // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers values thrown that are not Errors
+          throw 'no keys';
+        },
+      }
+    );
     const s = new SafeStringify();
     expect(s.normalize({ hostile })).toEqual({ hostile: { error: '[Unserializable: no keys]' } });
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers values thrown that are not Errors
-    const getter = { get x() { throw 42; } };
+    const getter = {
+      get x() {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers values thrown that are not Errors
+        throw 42;
+      },
+    };
     expect(s.normalize(getter)).toEqual({ x: '[Getter threw: 42]' });
-    const unprintable = { get x() { throw Object.create(null); } };
+    const unprintable = {
+      get x() {
+        throw Object.create(null);
+      },
+    };
     expect(s.normalize(unprintable)).toEqual({ x: '[Getter threw: unknown error]' });
   });
 
   it('serializes Errors with throwing getters, own cause properties and __proto__ keys', () => {
     const err: any = new Error('m');
-    Object.defineProperty(err, 'message', { get() { throw new Error('msg getter'); } });
+    Object.defineProperty(err, 'message', {
+      get() {
+        throw new Error('msg getter');
+      },
+    });
     err.cause = 'plain cause';
     const out = new SafeStringify().normalize(err);
     expect(out.message).toBe('[Getter threw: msg getter]');
     expect(out.cause).toBe('plain cause');
-    const map = new Map<any, any>([['__proto__', 1], ['u', undefined]]);
+    const map = new Map<any, any>([
+      ['__proto__', 1],
+      ['u', undefined],
+    ]);
     expect(JSON.stringify(new SafeStringify().normalize(map))).toBe('{"__proto__":1}');
-    expect(new SafeStringify({ maxDepth: 1 }).normalize({ a: { b: 1 } })).toEqual({ a: '[Max Depth]' });
+    expect(new SafeStringify({ maxDepth: 1 }).normalize({ a: { b: 1 } })).toEqual({
+      a: '[Max Depth]',
+    });
   });
 
   it('redactor keeps leaves, unlistable objects and __proto__ keys intact', () => {
     const r = new Redactor(['secret', 'a.b']);
-    const hostile = new Proxy({}, { ownKeys() { throw new Error('x'); } });
+    const hostile = new Proxy(
+      {},
+      {
+        ownKeys() {
+          throw new Error('x');
+        },
+      }
+    );
     const buf = Buffer.from('x');
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers values thrown that are not Errors
-    const out = r.redact({ buf, hostile, json: { toJSON: () => 'j' }, ['__proto__' as string]: { secret: 1 }, a: { b: 1, c: 2 }, get g() { throw 'str'; } } as any);
+    const out = r.redact({
+      buf,
+      hostile,
+      json: { toJSON: () => 'j' },
+      ['__proto__' as string]: { secret: 1 },
+      a: { b: 1, c: 2 },
+      get g() {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers values thrown that are not Errors
+        throw 'str';
+      },
+    } as any);
     expect(out.buf).toBe(buf);
     expect(out.hostile).toBe(hostile);
-    expect(Object.getOwnPropertyDescriptor(out, '__proto__')!.value).toEqual({ secret: '[REDACTED]' });
+    expect(Object.getOwnPropertyDescriptor(out, '__proto__')!.value).toEqual({
+      secret: '[REDACTED]',
+    });
     expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
     expect(out.a).toEqual({ b: '[REDACTED]', c: 2 });
     expect(out.g).toBe('[Getter threw: str]');
@@ -180,7 +274,13 @@ describe('serializer edge cases', () => {
     for (let i = 0; i < 30; i++) deep = { deep };
     expect(JSON.stringify(sanitizeBody(deep))).toContain('[Max Depth]');
     const date = new Date(0);
-    const body: any = sanitizeBody({ date, get bad() { throw new Error('x'); }, ['__proto__' as string]: { password: 'p' } });
+    const body: any = sanitizeBody({
+      date,
+      get bad() {
+        throw new Error('x');
+      },
+      ['__proto__' as string]: { password: 'p' },
+    });
     expect(body.date).toBe(date);
     expect(body.bad).toBe('[Getter threw]');
     expect(JSON.stringify(body)).toContain('"__proto__":{"password":"[REDACTED]"}');
@@ -213,16 +313,37 @@ describe('sliding windows compact old entries', () => {
 describe('misc', () => {
   it('Logger tolerates objects whose keys cannot be listed', () => {
     const entries: LogEntry[] = [];
-    const logger = new Logger({ transports: [{ type: 'm', write: e => { entries.push(e); } }] });
-    logger.info(new Proxy({}, { ownKeys() { throw new Error('x'); } }), 'proxy');
+    const logger = new Logger({
+      transports: [
+        {
+          type: 'm',
+          write: (e) => {
+            entries.push(e);
+          },
+        },
+      ],
+    });
+    logger.info(
+      new Proxy(
+        {},
+        {
+          ownKeys() {
+            throw new Error('x');
+          },
+        }
+      ),
+      'proxy'
+    );
     expect(entries[0].msg).toBe('proxy');
   });
 
   it('async transport rejections are reported', async () => {
     const spy = silence();
-    const logger = new Logger({ transports: [{ type: 'a', write: () => Promise.reject(new Error('async fail')) }] });
+    const logger = new Logger({
+      transports: [{ type: 'a', write: () => Promise.reject(new Error('async fail')) }],
+    });
     logger.info('x');
-    await new Promise(r => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
     expect(spy).toHaveBeenCalledWith('Transport write error:', expect.any(Error));
     spy.mockRestore();
   });
@@ -240,7 +361,9 @@ describe('remaining paths', () => {
 
   it('logfmt escapes C1 control characters', async () => {
     const { LogfmtFormatter } = await import('../src');
-    expect(new LogfmtFormatter().format({ level: 'info', msg: 'a\u0085b' })).toBe('level=info msg="a\\u0085b"');
+    expect(new LogfmtFormatter().format({ level: 'info', msg: 'a\u0085b' })).toBe(
+      'level=info msg="a\\u0085b"'
+    );
   });
 
   it('background compression errors reach onError', async () => {
@@ -250,11 +373,17 @@ describe('remaining paths', () => {
     const path = await import('path');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hyperlog-bg-'));
     const errors: Error[] = [];
-    const t = new FileTransport({ filename: path.join(dir, 'a.log'), maxSize: '50B', bufferSize: 1, compress: true, onError: (e: Error) => errors.push(e) });
+    const t = new FileTransport({
+      filename: path.join(dir, 'a.log'),
+      maxSize: '50B',
+      bufferSize: 1,
+      compress: true,
+      onError: (e: Error) => errors.push(e),
+    });
     vi.spyOn((t as any).rotator, 'compressAndCleanup').mockRejectedValue(new Error('gzip failed'));
     for (let i = 0; i < 3; i++) t.write({ level: 'info', time: 1, msg: 'x'.repeat(30) });
     await t.close();
-    expect(errors.map(e => e.message)).toContain('gzip failed');
+    expect(errors.map((e) => e.message)).toContain('gzip failed');
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
@@ -263,7 +392,9 @@ describe('remaining paths', () => {
     const { AsyncWriteQueue } = await import('../src');
     const queue = new AsyncWriteQueue();
     queue.enqueue({ data: 'x', size: 1 });
-    await queue.process(async () => { throw new Error('h'); });
+    await queue.process(async () => {
+      throw new Error('h');
+    });
     expect(spy).toHaveBeenCalledWith('Queue processing error:', expect.any(Error));
     spy.mockRestore();
   });
@@ -274,6 +405,6 @@ describe('remaining paths', () => {
     hooks.registerBeforeExitFlush(target);
     process.emit('beforeExit', 0);
     hooks.unregisterBeforeExitFlush(target);
-    await new Promise(r => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
   });
 });

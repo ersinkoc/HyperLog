@@ -6,16 +6,16 @@ describe('Advanced Utils', () => {
   describe('Sampler', () => {
     it('should sample at specified rate', () => {
       const sampler = new Sampler({ rate: 0.5 });
-      
+
       let sampled = 0;
       const total = 1000;
-      
+
       for (let i = 0; i < total; i++) {
         if (sampler.shouldSample()) {
           sampled++;
         }
       }
-      
+
       // Should be approximately 50%
       expect(sampled).toBeGreaterThan(400);
       expect(sampled).toBeLessThan(600);
@@ -23,7 +23,7 @@ describe('Advanced Utils', () => {
 
     it('should always sample at rate 1', () => {
       const sampler = new Sampler({ rate: 1 });
-      
+
       for (let i = 0; i < 100; i++) {
         expect(sampler.shouldSample()).toBe(true);
       }
@@ -31,7 +31,7 @@ describe('Advanced Utils', () => {
 
     it('should never sample at rate 0', () => {
       const sampler = new Sampler({ rate: 0 });
-      
+
       for (let i = 0; i < 100; i++) {
         expect(sampler.shouldSample()).toBe(false);
       }
@@ -53,10 +53,10 @@ describe('Advanced Utils', () => {
     it('should get and set rate', () => {
       const sampler = new Sampler({ rate: 0.5 });
       expect(sampler.getRate()).toBe(0.5);
-      
+
       sampler.setRate(0.7);
       expect(sampler.getRate()).toBe(0.7);
-      
+
       expect(() => sampler.setRate(1.5)).toThrow();
     });
   });
@@ -67,7 +67,7 @@ describe('Advanced Utils', () => {
         rate: 0.5,
         targetRate: 100,
         minRate: 0.1,
-        maxRate: 1
+        maxRate: 1,
       });
 
       // Simulate high throughput
@@ -81,11 +81,11 @@ describe('Advanced Utils', () => {
 
     it('should get current throughput', () => {
       const sampler = new AdaptiveSampler({ rate: 1 });
-      
+
       for (let i = 0; i < 10; i++) {
         sampler.shouldSample();
       }
-      
+
       const throughput = sampler.getCurrentThroughput();
       expect(throughput).toBeGreaterThanOrEqual(10);
     });
@@ -95,7 +95,7 @@ describe('Advanced Utils', () => {
     it('should limit requests', () => {
       const limiter = new RateLimiter({
         maxPerSecond: 10,
-        maxBurst: 5
+        maxBurst: 5,
       });
 
       let allowed = 0;
@@ -112,7 +112,7 @@ describe('Advanced Utils', () => {
     it('should refill tokens over time', async () => {
       const limiter = new RateLimiter({
         maxPerSecond: 10,
-        windowMs: 100
+        windowMs: 100,
       });
 
       // Use all tokens
@@ -123,16 +123,16 @@ describe('Advanced Utils', () => {
       expect(limiter.getAvailableTokens()).toBe(0);
 
       // Wait for refill
-      await new Promise(resolve => setTimeout(resolve, 150));
+      await new Promise((resolve) => setTimeout(resolve, 150));
       expect(limiter.getAvailableTokens()).toBeGreaterThan(0);
     });
 
     it('should reset dropped count', () => {
       const limiter = new RateLimiter({ maxPerSecond: 1 });
-      
+
       limiter.tryAcquire();
       limiter.tryAcquire(); // Should be dropped
-      
+
       expect(limiter.getDroppedCount()).toBe(1);
       limiter.resetDroppedCount();
       expect(limiter.getDroppedCount()).toBe(0);
@@ -143,7 +143,7 @@ describe('Advanced Utils', () => {
     it('should limit requests in window', () => {
       const limiter = new SlidingWindowRateLimiter({
         maxRequests: 5,
-        windowMs: 1000
+        windowMs: 1000,
       });
 
       let allowed = 0;
@@ -160,7 +160,7 @@ describe('Advanced Utils', () => {
     it('should calculate usage percentage', () => {
       const limiter = new SlidingWindowRateLimiter({
         maxRequests: 10,
-        windowMs: 1000
+        windowMs: 1000,
       });
 
       for (let i = 0; i < 5; i++) {
@@ -177,12 +177,16 @@ describe('Advanced Utils', () => {
       const aggregator = new MetricsAggregator();
 
       aggregator.recordLog({ level: 'info', time: Date.now() });
-      aggregator.recordLog({ level: 'error', time: Date.now(), err: { message: 'Test error', name: 'Error' } });
+      aggregator.recordLog({
+        level: 'error',
+        time: Date.now(),
+        err: { message: 'Test error', name: 'Error' },
+      });
       aggregator.recordLog({ level: 'warn', time: Date.now(), duration: 100 });
       aggregator.recordDropped();
 
       const snapshot = aggregator.getSnapshot();
-      
+
       expect(snapshot.counts.total).toBe(3);
       expect(snapshot.counts.byLevel.info).toBe(1);
       expect(snapshot.counts.byLevel.error).toBe(1);
@@ -198,7 +202,7 @@ describe('Advanced Utils', () => {
         aggregator.recordLog({
           level: 'error',
           time: Date.now(),
-          err: { message: 'Database error', name: 'DBError' }
+          err: { message: 'Database error', name: 'DBError' },
         });
       }
 
@@ -206,7 +210,7 @@ describe('Advanced Utils', () => {
         aggregator.recordLog({
           level: 'error',
           time: Date.now(),
-          err: { message: 'Network error', name: 'NetworkError' }
+          err: { message: 'Network error', name: 'NetworkError' },
         });
       }
 
@@ -222,7 +226,7 @@ describe('Advanced Utils', () => {
         aggregator.recordLog({
           level: 'info',
           time: Date.now(),
-          duration: i
+          duration: i,
         });
       }
 
@@ -240,7 +244,7 @@ describe('Advanced Utils', () => {
       aggregator.recordLog({ level: 'error', time: Date.now() });
 
       const prometheus = aggregator.toPrometheus('test');
-      
+
       expect(prometheus).toContain('test_logs_total 2');
       expect(prometheus).toContain('test_logs_by_level_total{level="info"} 1');
       expect(prometheus).toContain('test_logs_by_level_total{level="error"} 1');

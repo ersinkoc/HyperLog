@@ -7,7 +7,7 @@ export class FastJSON {
   stringify(obj: unknown): string {
     if (obj === null) return 'null';
     if (obj === undefined) return 'null';
-    
+
     switch (typeof obj) {
       case 'string':
         return this.stringifyString(obj);
@@ -24,7 +24,9 @@ export class FastJSON {
         }
         this.ancestors.push(obj);
         try {
-          return Array.isArray(obj) ? this.stringifyArray(obj) : this.stringifyObject(obj as Record<string, unknown>);
+          return Array.isArray(obj)
+            ? this.stringifyArray(obj)
+            : this.stringifyObject(obj as Record<string, unknown>);
         } finally {
           this.ancestors.pop();
         }
@@ -54,27 +56,27 @@ export class FastJSON {
 
   private stringifyArray(arr: unknown[]): string {
     if (arr.length === 0) return '[]';
-    
+
     let result = '[';
     for (let i = 0; i < arr.length; i++) {
       if (i > 0) result += ',';
       result += this.stringify(arr[i]);
     }
     result += ']';
-    
+
     return result;
   }
 
   private stringifyObject(obj: Record<string, unknown>): string {
     const keys = Object.keys(obj);
     if (keys.length === 0) return '{}';
-    
+
     let result = '{';
     let first = true;
-    
+
     // Common log fields first for better performance
     const priorityFields = ['level', 'time', 'msg', 'name', 'hostname', 'pid'];
-    
+
     for (const field of priorityFields) {
       if (Object.prototype.hasOwnProperty.call(obj, field) && obj[field] !== undefined) {
         const val = obj[field];
@@ -87,7 +89,7 @@ export class FastJSON {
         first = false;
       }
     }
-    
+
     // Then other fields
     for (const key of keys) {
       if (!priorityFields.includes(key) && obj[key] !== undefined) {
@@ -101,7 +103,7 @@ export class FastJSON {
         first = false;
       }
     }
-    
+
     result += '}';
     return result;
   }

@@ -9,20 +9,33 @@ let file: string;
 async function cli(args: string[], extra: { signal?: AbortSignal; colors?: boolean } = {}) {
   const out: string[] = [];
   const err: string[] = [];
-  const code = await runCli(args, { out: l => out.push(l), err: l => err.push(l), pollInterval: 10, ...extra });
+  const code = await runCli(args, {
+    out: (l) => out.push(l),
+    err: (l) => err.push(l),
+    pollInterval: 10,
+    ...extra,
+  });
   return { code, out, err, text: out.join('\n') };
 }
 
 const entries = [
   { level: 'info', time: Date.UTC(2024, 0, 1), msg: 'started', duration: 5 },
-  { level: 'error', time: Date.UTC(2024, 0, 2), msg: 'db down \u001b[2J', err: { name: 'Error', message: 'ECONN', stack: 'Error: ECONN\n    at x' } },
-  { level: 'warn', time: Date.UTC(2024, 0, 3), msg: 'slow, "quoted"', duration: 1500 }
+  {
+    level: 'error',
+    time: Date.UTC(2024, 0, 2),
+    msg: 'db down \u001b[2J',
+    err: { name: 'Error', message: 'ECONN', stack: 'Error: ECONN\n    at x' },
+  },
+  { level: 'warn', time: Date.UTC(2024, 0, 3), msg: 'slow, "quoted"', duration: 1500 },
 ];
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hyperlog-cli-'));
   file = path.join(dir, 'app.log');
-  fs.writeFileSync(file, entries.map(e => JSON.stringify(e)).join('\n') + '\nnot json \u001b]0;title\u0007\n');
+  fs.writeFileSync(
+    file,
+    entries.map((e) => JSON.stringify(e)).join('\n') + '\nnot json \u001b]0;title\u0007\n'
+  );
 });
 
 afterEach(() => {
@@ -34,7 +47,9 @@ describe('CLI', () => {
     expect((await cli(['--help'])).text).toContain('Usage: hyperlog <command>');
     expect((await cli([])).text).toContain('Commands:');
     const version = await cli(['--version']);
-    expect(version.text).toBe(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+    expect(version.text).toBe(
+      JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+    );
     const unknown = await cli(['frobnicate\u001b']);
     expect(unknown.code).toBe(1);
     expect(unknown.err[0]).toBe('Unknown command: frobnicate\\u001b');
@@ -53,9 +68,15 @@ describe('CLI', () => {
   it('tail accepts the README argument order (tail -f app.log --level error)', async () => {
     const controller = new AbortController();
     const running = cli(['tail', '-f', file, '--level', 'error'], { signal: controller.signal });
-    await new Promise(r => setTimeout(r, 50));
-    fs.appendFileSync(file, JSON.stringify({ level: 'error', time: 4, msg: 'appended' }) + '\n' + JSON.stringify({ level: 'info', time: 5, msg: 'skip' }) + '\n');
-    await new Promise(r => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 50));
+    fs.appendFileSync(
+      file,
+      JSON.stringify({ level: 'error', time: 4, msg: 'appended' }) +
+        '\n' +
+        JSON.stringify({ level: 'info', time: 5, msg: 'skip' }) +
+        '\n'
+    );
+    await new Promise((r) => setTimeout(r, 100));
     controller.abort();
     const { code, out } = await running;
     expect(code).toBe(0);
@@ -67,9 +88,9 @@ describe('CLI', () => {
   it('tail follows a truncated file from the start', async () => {
     const controller = new AbortController();
     const running = cli(['tail', file, '--follow', '--lines', '0'], { signal: controller.signal });
-    await new Promise(r => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 30));
     fs.writeFileSync(file, '{"level":"info","msg":"after truncate"}\n');
-    await new Promise(r => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 100));
     controller.abort();
     expect((await running).text).toContain('after truncate');
   });
@@ -100,7 +121,9 @@ describe('CLI', () => {
 
   it('convert supports csv, logfmt and json and rejects unknown formats', async () => {
     const csv = await cli(['convert', file, '--to', 'csv']);
-    expect(csv.out[0]).toBe('time,level,name,hostname,pid,msg\n2024-01-01T00:00:00.000Z,info,,,,started');
+    expect(csv.out[0]).toBe(
+      'time,level,name,hostname,pid,msg\n2024-01-01T00:00:00.000Z,info,,,,started'
+    );
     expect(csv.text).toContain('"slow, ""quoted"""');
     const logfmt = await cli(['convert', file, '--to', 'logfmt']);
     expect(logfmt.out[0]).toContain('level=info msg=started');
@@ -114,17 +137,29 @@ describe('CLI', () => {
 
   it('merge combines files and sorts by time', async () => {
     const second = path.join(dir, 'b.log');
-    fs.writeFileSync(second, JSON.stringify({ level: 'info', time: '2024-01-01T12:00:00Z', msg: 'iso time' }) + '\n');
+    fs.writeFileSync(
+      second,
+      JSON.stringify({ level: 'info', time: '2024-01-01T12:00:00Z', msg: 'iso time' }) + '\n'
+    );
     const { out } = await cli(['merge', file, second, '--sort', 'time']);
-    expect(out.map(l => JSON.parse(l).msg)).toEqual(['started', 'iso time', 'db down \u001b[2J', 'slow, "quoted"']);
+    expect(out.map((l) => JSON.parse(l).msg)).toEqual([
+      'started',
+      'iso time',
+      'db down \u001b[2J',
+      'slow, "quoted"',
+    ]);
     expect((await cli(['merge', file])).err[0]).toContain('At least 2 files');
   });
 
   it('extract filters by time range and validates dates', async () => {
     const { out } = await cli(['extract', file, '--from', '2024-01-02', '--to', '2024-01-03']);
     expect(out).toHaveLength(2);
-    expect((await cli(['extract', file, '--from', 'yesterday', '--to', '2024-01-03'])).err[0]).toContain('Invalid date');
-    expect((await cli(['extract', file, '--from', '2024-01-02'])).err[0]).toContain('--from and --to');
+    expect(
+      (await cli(['extract', file, '--from', 'yesterday', '--to', '2024-01-03'])).err[0]
+    ).toContain('Invalid date');
+    expect((await cli(['extract', file, '--from', '2024-01-02'])).err[0]).toContain(
+      '--from and --to'
+    );
   });
 
   it('perf lists slow operations and a histogram', async () => {
@@ -143,7 +178,9 @@ describe('CLI', () => {
 
 describe('CLI analyze ordering', () => {
   it('sorts errors by frequency', async () => {
-    const lines = ['A', 'B', 'B'].map(m => JSON.stringify({ level: 'error', time: 1, err: { name: 'E', message: m } }));
+    const lines = ['A', 'B', 'B'].map((m) =>
+      JSON.stringify({ level: 'error', time: 1, err: { name: 'E', message: m } })
+    );
     fs.writeFileSync(file, lines.join('\n') + '\n');
     const { out } = await cli(['analyze', file]);
     const top = out.slice(out.indexOf('\nTop errors:') + 1);

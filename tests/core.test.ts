@@ -7,11 +7,15 @@ describe('Logger Advanced Features', () => {
   beforeEach(() => {
     logs = [];
     logger = new Logger({
-      transports: [{
-        type: 'test',
-        write: (entry) => { logs.push(entry); },
-        close: () => Promise.resolve()
-      }]
+      transports: [
+        {
+          type: 'test',
+          write: (entry) => {
+            logs.push(entry);
+          },
+          close: () => Promise.resolve(),
+        },
+      ],
     });
   });
 
@@ -27,12 +31,16 @@ describe('Logger Advanced Features', () => {
         sampling: {
           enabled: true,
           rate: 0.5,
-          adaptive: false
+          adaptive: false,
         },
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
 
       // Log many times
@@ -52,12 +60,16 @@ describe('Logger Advanced Features', () => {
         rateLimit: {
           enabled: true,
           maxPerSecond: 10,
-          maxBurst: 10
+          maxBurst: 10,
         },
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
 
       // Try to log 100 times quickly
@@ -75,12 +87,16 @@ describe('Logger Advanced Features', () => {
       logger = new Logger({
         metrics: {
           enabled: true,
-          interval: 1000
+          interval: 1000,
         },
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
 
       logger.info('Test 1');
@@ -111,10 +127,10 @@ describe('Logger Advanced Features', () => {
     it('should handle circular references in context', () => {
       const circular: any = { a: 1 };
       circular.self = circular;
-      
+
       const childLogger = logger.child(circular);
       childLogger.info('Test');
-      
+
       expect(logs.length).toBe(1);
     });
 
@@ -126,9 +142,9 @@ describe('Logger Advanced Features', () => {
       const transport = logger['shared'].transports[0];
       logger.addTransport({
         type: 'test2',
-        write: () => {}
+        write: () => {},
       });
-      
+
       expect(logger['shared'].transports.length).toBe(2);
       logger.removeTransport(transport);
       expect(logger['shared'].transports.length).toBe(1);
@@ -137,7 +153,7 @@ describe('Logger Advanced Features', () => {
     it('should handle missing transport', () => {
       logger.removeTransport({
         type: 'nonexistent',
-        write: () => {}
+        write: () => {},
       });
       // Should not throw
     });
@@ -147,11 +163,15 @@ describe('Logger Advanced Features', () => {
     it('should close all transports', async () => {
       let closed = false;
       logger = new Logger({
-        transports: [{
-          type: 'test',
-          write: () => {},
-          close: async () => { closed = true; }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: () => {},
+            close: async () => {
+              closed = true;
+            },
+          },
+        ],
       });
 
       await logger.close();
@@ -160,10 +180,12 @@ describe('Logger Advanced Features', () => {
 
     it('should handle transport without close method', async () => {
       logger = new Logger({
-        transports: [{
-          type: 'test',
-          write: () => {}
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: () => {},
+          },
+        ],
       });
 
       await expect(logger.close()).resolves.not.toThrow();
@@ -177,46 +199,50 @@ describe('Logger Advanced Features', () => {
       logger = new Logger({
         metrics: {
           enabled: true,
-          interval: 10
-        }
+          interval: 10,
+        },
       });
 
       logger.info('Test message');
 
-      await new Promise(resolve => setTimeout(resolve, 50));
-      
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
       await logger.close();
       console.log = originalLog;
     });
 
     it('should handle rate limiting and metrics', () => {
       const rateLimiter = {
-        tryAcquire: vi.fn().mockReturnValue(false)
+        tryAcquire: vi.fn().mockReturnValue(false),
       };
       const metricsAggregator = {
         recordDropped: vi.fn(),
         recordLog: vi.fn(),
-        getSnapshot: vi.fn().mockReturnValue({ dropped: 5 })
+        getSnapshot: vi.fn().mockReturnValue({ dropped: 5 }),
       };
-      
+
       logger = new Logger({
         level: 'info',
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
-      
+
       // Manually set the aggregator to test the functionality
       (logger as any).shared.metricsAggregator = metricsAggregator;
       (logger as any).shared.rateLimiter = rateLimiter;
-      
+
       // This should trigger rate limiting (line 129)
       logger.info('Rate limited message');
-      
+
       expect(metricsAggregator.recordDropped).toHaveBeenCalled();
       expect(logs).toHaveLength(0); // Message should be dropped
-      
+
       // Test getMetrics (line 291)
       const metrics = logger.getMetrics?.();
       expect(metrics).toEqual({ dropped: 5 });
@@ -226,15 +252,19 @@ describe('Logger Advanced Features', () => {
       logger = new Logger({
         level: 'info',
         filter: (entry) => entry.msg !== 'filtered',
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
-      
+
       logger.info('allowed');
       logger.info('filtered'); // Should be filtered out (line 137)
-      
+
       expect(logs).toHaveLength(1);
       expect(logs[0].msg).toBe('allowed');
     });
@@ -243,16 +273,20 @@ describe('Logger Advanced Features', () => {
       logger = new Logger({
         level: 'info',
         hostname: true, // line 159
-        pid: true,      // line 163
+        pid: true, // line 163
         name: 'test-logger', // line 167
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
-      
+
       logger.info('Test message');
-      
+
       expect(logs).toHaveLength(1);
       expect(logs[0].hostname).toBeDefined();
       expect(logs[0].pid).toBeDefined();
@@ -262,12 +296,16 @@ describe('Logger Advanced Features', () => {
     it('should return null when no metrics aggregator is configured', () => {
       logger = new Logger({
         level: 'info',
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
-      
+
       // Should return null when no metrics aggregator (line 291)
       const metrics = logger.getMetrics?.();
       expect(metrics).toBeNull();
@@ -279,14 +317,18 @@ describe('Logger Advanced Features', () => {
         level: 'info',
         sampling: {
           enabled: true,
-          rate: 0.5
+          rate: 0.5,
         },
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
-      
+
       expect((logger as any).shared.sampler).toBeDefined();
     });
 
@@ -297,14 +339,18 @@ describe('Logger Advanced Features', () => {
         rateLimit: {
           enabled: true,
           maxPerSecond: 10,
-          maxBurst: 5
+          maxBurst: 5,
         },
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
-      
+
       expect((logger as any).shared.rateLimiter).toBeDefined();
     });
 
@@ -314,29 +360,37 @@ describe('Logger Advanced Features', () => {
         level: 'info',
         metrics: {
           enabled: true,
-          interval: 10
+          interval: 10,
         },
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
-      
+
       expect((logger as any).shared.metricsAggregator).toBeDefined();
-      
+
       logger.info('test');
-      
-      await new Promise(resolve => setTimeout(resolve, 15));
+
+      await new Promise((resolve) => setTimeout(resolve, 15));
       await logger.close();
     });
 
     it('should respect log level filtering', () => {
       logger = new Logger({
         level: 'warn', // Only warn and above
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
 
       logger.trace('trace message'); // Should be filtered out (line 115)
@@ -352,20 +406,24 @@ describe('Logger Advanced Features', () => {
 
     it('should handle sampling with metrics', () => {
       const sampler = {
-        shouldSample: vi.fn().mockReturnValue(false) // Always drop
+        shouldSample: vi.fn().mockReturnValue(false), // Always drop
       };
       const metricsAggregator = {
         recordDropped: vi.fn(),
         recordLog: vi.fn(),
-        getSnapshot: vi.fn()
+        getSnapshot: vi.fn(),
       };
 
       logger = new Logger({
         level: 'info',
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
 
       // Manually set sampler and metrics to test lines 119-123
@@ -379,24 +437,25 @@ describe('Logger Advanced Features', () => {
       expect(logs).toHaveLength(0); // Message should be dropped
     });
 
-
     it('should handle transport write errors', () => {
       const originalError = console.error;
       const errors: any[] = [];
       console.error = (...args: any[]) => errors.push(args);
 
       logger = new Logger({
-        transports: [{
-          type: 'error-transport',
-          write: () => {
-            throw new Error('Transport error');
-          }
-        }]
+        transports: [
+          {
+            type: 'error-transport',
+            write: () => {
+              throw new Error('Transport error');
+            },
+          },
+        ],
       });
 
       logger.info('test');
 
-      expect(errors.some(e => e[0] === 'Transport write error:')).toBe(true);
+      expect(errors.some((e) => e[0] === 'Transport write error:')).toBe(true);
 
       console.error = originalError;
     });
@@ -407,36 +466,39 @@ describe('Logger Advanced Features', () => {
       console.error = (...args: any[]) => errors.push(args);
 
       logger = new Logger({
-        transports: [{
-          type: 'async-error-transport',
-          write: async () => {
-            throw new Error('Async transport error');
-          }
-        }]
+        transports: [
+          {
+            type: 'async-error-transport',
+            write: async () => {
+              throw new Error('Async transport error');
+            },
+          },
+        ],
       });
 
       logger.info('test');
 
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await new Promise((resolve) => setTimeout(resolve, 10));
 
-      expect(errors.some(e => e[0] === 'Transport write error:')).toBe(true);
+      expect(errors.some((e) => e[0] === 'Transport write error:')).toBe(true);
 
       console.error = originalError;
     });
-
-
-
 
     it('should handle sampling with skip', () => {
       logger = new Logger({
         sampling: {
           enabled: true,
-          rate: 0
+          rate: 0,
         },
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
 
       logger.info('should be skipped');
@@ -449,12 +511,16 @@ describe('Logger Advanced Features', () => {
         rateLimit: {
           enabled: true,
           maxPerSecond: 0,
-          maxBurst: 0
+          maxBurst: 0,
         },
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
 
       logger.info('should be rate limited');
@@ -466,12 +532,16 @@ describe('Logger Advanced Features', () => {
       // Create logger with trace level to capture all logs
       logger = new Logger({
         level: 'trace',
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
-      
+
       logger.trace('trace message');
       logger.debug('debug message');
       logger.info('info message');
@@ -492,23 +562,27 @@ describe('Logger Advanced Features', () => {
       logger = new Logger({
         sampling: {
           enabled: true,
-          rate: 0 // Always drop
+          rate: 0, // Always drop
         },
         metrics: {
           enabled: true,
-          interval: 1000
+          interval: 1000,
         },
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
 
       // This should be dropped and recorded as dropped
       logger.info('should be dropped');
-      
+
       expect(logs).toHaveLength(0);
-      
+
       // Verify metrics aggregator exists
       expect((logger as any).shared.metricsAggregator).toBeDefined();
     });
@@ -516,7 +590,7 @@ describe('Logger Advanced Features', () => {
     it('should handle error with message field assignment', () => {
       // Test line 183 in logger.ts: if (msg) entry.msg = msg;
       logger.error(new Error('Test error'), 'Custom message');
-      
+
       expect(logs).toHaveLength(1);
       expect(logs[0].msg).toBe('Custom message');
       expect(logs[0].err).toBeDefined();
@@ -525,7 +599,7 @@ describe('Logger Advanced Features', () => {
     it('should handle object assignment with message', () => {
       // Test line 189 in logger.ts: if (msg) entry.msg = msg;
       logger.info({ user: 'test', action: 'login' }, 'User logged in');
-      
+
       expect(logs).toHaveLength(1);
       expect(logs[0].msg).toBe('User logged in');
       expect(logs[0].user).toBe('test');
@@ -536,18 +610,22 @@ describe('Logger Advanced Features', () => {
       // Test lines 201-213 in logger.ts
       logger = new Logger({
         redact: ['password', 'secret'],
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
 
       const sensitiveData = {
         username: 'testuser',
         password: 'secret123',
         nested: {
-          secret: 'hidden'
-        }
+          secret: 'hidden',
+        },
       };
 
       logger.info(sensitiveData, 'Login attempt');
@@ -561,7 +639,7 @@ describe('Logger Advanced Features', () => {
     it('should handle primitive value with message (line 189)', () => {
       // Test line 189: if (msg) entry.msg = msg; in the else branch
       logger.info(123, 'Number value');
-      
+
       expect(logs).toHaveLength(1);
       expect(logs[0].msg).toBe('Number value'); // Message should override String(obj)
     });
@@ -570,10 +648,14 @@ describe('Logger Advanced Features', () => {
       // Test line 201: if (typeof obj !== 'object' || obj === null) return obj;
       logger = new Logger({
         redact: ['field'],
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
 
       // Log with primitive values that should trigger line 201
@@ -593,18 +675,22 @@ describe('Logger Advanced Features', () => {
       // Test line 201: if (typeof obj !== 'object' || obj === null) return obj;
       logger = new Logger({
         redact: ['sensitive'],
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
 
       // Create an entry that will trigger redaction with mixed primitive and object values
       const logEntry = {
         message: 'test message',
-        primitive: 'should not be redacted', 
+        primitive: 'should not be redacted',
         nullValue: null,
-        sensitive: 'should be redacted'
+        sensitive: 'should be redacted',
       };
 
       logger.info(logEntry);
@@ -619,7 +705,7 @@ describe('Logger Advanced Features', () => {
       // Ensure line 35 (constructor) is covered by testing various constructor options
       const loggerWithOptions = new Logger({
         level: 'debug',
-        name: 'test-logger', 
+        name: 'test-logger',
         pretty: true,
         timestamp: false,
         hostname: true,
@@ -629,16 +715,20 @@ describe('Logger Advanced Features', () => {
         sampling: { enabled: true, rate: 0.5 },
         rateLimit: { enabled: true, maxPerSecond: 100 },
         metrics: { enabled: true, interval: 5000 },
-        transports: [{
-          type: 'test',
-          write: (entry) => { logs.push(entry); }
-        }]
+        transports: [
+          {
+            type: 'test',
+            write: (entry) => {
+              logs.push(entry);
+            },
+          },
+        ],
       });
 
       expect(loggerWithOptions).toBeDefined();
       loggerWithOptions.info('test');
       expect(logs.length).toBeGreaterThanOrEqual(0); // May be sampled
-      
+
       // Clean up metrics interval
       await loggerWithOptions.close();
     });

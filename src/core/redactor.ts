@@ -20,7 +20,12 @@ function hasToJSON(value: object): value is { toJSON(): unknown } {
 
 function setKey(target: Record<string, unknown>, key: string, value: unknown): void {
   if (key === '__proto__') {
-    Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+    Object.defineProperty(target, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   } else {
     target[key] = value;
   }
@@ -38,12 +43,12 @@ export class Redactor {
 
   /** Field names and path segments are compared case-insensitively. */
   constructor(fields: string[]) {
-    this.keys = new Set(fields.filter(f => !f.includes('.')).map(f => f.toLowerCase()));
-    this.paths = fields.filter(f => f.includes('.')).map(f => f.toLowerCase().split('.'));
+    this.keys = new Set(fields.filter((f) => !f.includes('.')).map((f) => f.toLowerCase()));
+    this.paths = fields.filter((f) => f.includes('.')).map((f) => f.toLowerCase().split('.'));
   }
 
   redact<T extends object>(entry: T): T {
-    const rootMatchers: Matcher[] = this.paths.map(path => [path, 0] as const);
+    const rootMatchers: Matcher[] = this.paths.map((path) => [path, 0] as const);
     return this.visit(entry, rootMatchers, 0, new Map()) as T;
   }
 
@@ -51,7 +56,12 @@ export class Redactor {
   // back to one of them stays a cycle in the copy (serialized as "[Circular]"). A
   // value reached twice through different keys is visited for each of them: the
   // paths that apply to it depend on where it is reached.
-  private visit(value: unknown, matchers: Matcher[], depth: number, seen: Map<object, unknown>): unknown {
+  private visit(
+    value: unknown,
+    matchers: Matcher[],
+    depth: number,
+    seen: Map<object, unknown>
+  ): unknown {
     if (typeof value !== 'object' || value === null) return value;
     if (seen.has(value)) return seen.get(value);
     if (depth >= MAX_DEPTH) return '[Max Depth]';
@@ -90,7 +100,10 @@ export class Redactor {
       seen.set(value, out);
       try {
         for (const [key, child] of value as Map<unknown, unknown>) {
-          out.set(key, this.visitProperty(String(key), () => child, matchers, depth, seen));
+          out.set(
+            key,
+            this.visitProperty(String(key), () => child, matchers, depth, seen)
+          );
         }
       } finally {
         seen.delete(value);
@@ -129,7 +142,13 @@ export class Redactor {
       for (const key of keys) {
         let child: unknown;
         try {
-          child = this.visitProperty(key, () => (value as Record<string, unknown>)[key], matchers, depth, seen);
+          child = this.visitProperty(
+            key,
+            () => (value as Record<string, unknown>)[key],
+            matchers,
+            depth,
+            seen
+          );
         } catch (err) {
           child = '[Getter threw: ' + (err instanceof Error ? err.message : String(err)) + ']';
         }

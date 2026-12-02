@@ -15,7 +15,12 @@ const DEFAULT_MAX_DEPTH = 100;
 
 function defineKey(target: Record<string, unknown>, key: string, value: unknown): void {
   if (key === '__proto__') {
-    Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+    Object.defineProperty(target, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   } else {
     target[key] = value;
   }
@@ -141,7 +146,12 @@ export class SafeStringify {
     }
   }
 
-  private walkObject(value: object, ancestors: unknown[], depth: number, out: Record<string, unknown>): Record<string, unknown> {
+  private walkObject(
+    value: object,
+    ancestors: unknown[],
+    depth: number,
+    out: Record<string, unknown>
+  ): Record<string, unknown> {
     let keys: string[];
     try {
       keys = Object.keys(value);
@@ -175,7 +185,7 @@ export class SafeStringify {
       const out: Record<string, unknown> = {
         name: this.walk(read('name'), ancestors, depth + 1),
         message: this.walk(read('message'), ancestors, depth + 1),
-        stack: this.walk(read('stack'), ancestors, depth + 1)
+        stack: this.walk(read('stack'), ancestors, depth + 1),
       };
       this.walkObject(err, ancestors, depth, out);
       const cause = read('cause');

@@ -1,4 +1,13 @@
-import { createReadStream, readFileSync, statSync, openSync, readSync, closeSync, watchFile, unwatchFile } from 'fs';
+import {
+  createReadStream,
+  readFileSync,
+  statSync,
+  openSync,
+  readSync,
+  closeSync,
+  watchFile,
+  unwatchFile,
+} from 'fs';
 import { createInterface } from 'readline';
 import { PrettyFormatter } from '../formatters/pretty';
 import { CSVFormatter } from '../formatters/csv';
@@ -24,11 +33,20 @@ const COMMANDS = {
   convert: 'Convert JSON logs to csv, logfmt or json (--to)',
   merge: 'Merge multiple log files (--sort time)',
   extract: 'Extract logs by time range (--from, --to)',
-  perf: 'Performance analysis of "duration" fields (--slow ms)'
+  perf: 'Performance analysis of "duration" fields (--slow ms)',
 };
 
 /** Options that take a value; everything else starting with '-' is a flag. */
-const VALUE_OPTIONS = new Set(['--level', '--grep', '--lines', '--from', '--to', '--sort', '--slow', '-n']);
+const VALUE_OPTIONS = new Set([
+  '--level',
+  '--grep',
+  '--lines',
+  '--from',
+  '--to',
+  '--sort',
+  '--slow',
+  '-n',
+]);
 
 class CliError extends Error {}
 
@@ -61,7 +79,11 @@ function parseArgs(argv: string[]): ParsedArgs {
 function readVersion(): string {
   try {
     // dist/cli/index.js (and src/cli/cli.ts) -> package root
-    return (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
+    return (
+      JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
+        version: string;
+      }
+    ).version;
   } catch {
     return 'unknown';
   }
@@ -70,7 +92,9 @@ function readVersion(): string {
 function parseJSONLine(line: string): LogEntry | undefined {
   try {
     const value: unknown = JSON.parse(line);
-    return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as LogEntry) : undefined;
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? (value as LogEntry)
+      : undefined;
   } catch {
     return undefined;
   }
@@ -90,10 +114,18 @@ async function* readLines(filename: string): AsyncGenerator<string> {
 }
 
 export class LogCLI {
-  private args: ParsedArgs = { command: 'help', positionals: [], options: new Map(), flags: new Set() };
+  private args: ParsedArgs = {
+    command: 'help',
+    positionals: [],
+    options: new Map(),
+    flags: new Set(),
+  };
   private pretty: PrettyFormatter;
 
-  constructor(private argv: string[], private io: CliIO) {
+  constructor(
+    private argv: string[],
+    private io: CliIO
+  ) {
     this.pretty = new PrettyFormatter({ colors: io.colors ?? false });
   }
 
@@ -101,13 +133,27 @@ export class LogCLI {
     try {
       this.args = parseArgs(this.argv);
       switch (this.args.command) {
-        case 'pretty': await this.prettyCmd(); break;
-        case 'tail': await this.tail(); break;
-        case 'analyze': await this.analyze(); break;
-        case 'convert': await this.convert(); break;
-        case 'merge': await this.merge(); break;
-        case 'extract': await this.extract(); break;
-        case 'perf': await this.perf(); break;
+        case 'pretty':
+          await this.prettyCmd();
+          break;
+        case 'tail':
+          await this.tail();
+          break;
+        case 'analyze':
+          await this.analyze();
+          break;
+        case 'convert':
+          await this.convert();
+          break;
+        case 'merge':
+          await this.merge();
+          break;
+        case 'extract':
+          await this.extract();
+          break;
+        case 'perf':
+          await this.perf();
+          break;
         case 'help':
         case '--help':
         case '-h':
@@ -189,7 +235,7 @@ export class LogCLI {
     }
 
     const content = readFileSync(filename, 'utf-8');
-    const allLines = content.split('\n').filter(l => l);
+    const allLines = content.split('\n').filter((l) => l);
     const lastLines = lines === 0 ? [] : allLines.slice(-lines);
 
     const emit = (line: string) => {
@@ -205,8 +251,12 @@ export class LogCLI {
   }
 
   /** Polls the file for appended data until the signal aborts (Ctrl+C in the bin). */
-  private follow(filename: string, startOffset: number, emit: (line: string) => void): Promise<void> {
-    return new Promise(resolve => {
+  private follow(
+    filename: string,
+    startOffset: number,
+    emit: (line: string) => void
+  ): Promise<void> {
+    return new Promise((resolve) => {
       let offset = startOffset;
       let partial = '';
       const readNew = () => {
@@ -253,7 +303,7 @@ export class LogCLI {
       levels: {} as Record<string, number>,
       errors: {} as Record<string, number>,
       timing: [] as number[],
-      hourly: {} as Record<string, number>
+      hourly: {} as Record<string, number>,
     };
 
     for await (const line of readLines(this.filename())) {
@@ -283,14 +333,19 @@ export class LogCLI {
     this.printAnalysis(stats);
   }
 
-  private printAnalysis(stats: { total: number; levels: Record<string, number>; errors: Record<string, number>; timing: number[] }): void {
+  private printAnalysis(stats: {
+    total: number;
+    levels: Record<string, number>;
+    errors: Record<string, number>;
+    timing: number[];
+  }): void {
     const out = this.io.out;
     out('\n=== Log Analysis ===\n');
     out(`Total entries: ${stats.total}`);
 
     out('\nLevel distribution:');
     Object.entries(stats.levels).forEach(([level, count]) => {
-      const percent = (count / stats.total * 100).toFixed(1);
+      const percent = ((count / stats.total) * 100).toFixed(1);
       out(`  ${escapeControlChars(level)}: ${count} (${percent}%)`);
     });
 
@@ -320,12 +375,12 @@ export class LogCLI {
     let format: (entry: LogEntry) => string;
     if (to === 'csv') {
       const csv = new CSVFormatter();
-      format = entry => csv.format(entry);
+      format = (entry) => csv.format(entry);
     } else if (to === 'logfmt') {
       const logfmt = new LogfmtFormatter();
-      format = entry => logfmt.format(entry);
+      format = (entry) => logfmt.format(entry);
     } else if (to === 'json') {
-      format = entry => JSON.stringify(entry);
+      format = (entry) => JSON.stringify(entry);
     } else {
       throw new CliError(`Unsupported --to format: ${to} (use csv, logfmt or json)`);
     }
@@ -360,7 +415,7 @@ export class LogCLI {
       entries.sort((a, b) => key(a) - key(b));
     }
 
-    entries.forEach(entry => this.io.out(JSON.stringify(entry)));
+    entries.forEach((entry) => this.io.out(JSON.stringify(entry)));
   }
 
   private async extract(): Promise<void> {
@@ -412,7 +467,7 @@ export class LogCLI {
 
     if (slowQueries.length > 0) {
       out(`Slow operations (>${slowThreshold}ms): ${slowQueries.length}`);
-      slowQueries.slice(0, 10).forEach(entry => {
+      slowQueries.slice(0, 10).forEach((entry) => {
         out(`  ${entry.duration}ms - ${escapeControlChars(String(entry.msg || 'No message'))}`);
       });
     }
@@ -429,12 +484,11 @@ export class LogCLI {
     const buckets = [0, 10, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
     const counts: Record<string, number> = {};
 
-    values.forEach(value => {
+    values.forEach((value) => {
       for (let i = buckets.length - 1; i >= 0; i--) {
         if (value >= buckets[i]!) {
-          const range = i === buckets.length - 1
-            ? `${buckets[i]}+ms`
-            : `${buckets[i]}-${buckets[i + 1]}ms`;
+          const range =
+            i === buckets.length - 1 ? `${buckets[i]}+ms` : `${buckets[i]}-${buckets[i + 1]}ms`;
           counts[range] = (counts[range] || 0) + 1;
           break;
         }
@@ -448,7 +502,7 @@ export class LogCLI {
     return Object.entries(counts).map(([range, count]) => ({
       range,
       count,
-      bar: '█'.repeat(Math.ceil(count / maxCount * barWidth))
+      bar: '█'.repeat(Math.ceil((count / maxCount) * barWidth)),
     }));
   }
 

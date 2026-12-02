@@ -16,22 +16,22 @@ export class PrettyFormatter implements Formatter {
     this.options = {
       colors: true,
       timestamp: 'ISO8601',
-      ...options
+      ...options,
     };
 
     this.colors = {
-      trace: '\x1b[90m',  // gray
-      debug: '\x1b[36m',  // cyan
-      info: '\x1b[32m',   // green
-      warn: '\x1b[33m',   // yellow
-      error: '\x1b[31m',  // red
-      fatal: '\x1b[35m'   // magenta
+      trace: '\x1b[90m', // gray
+      debug: '\x1b[36m', // cyan
+      info: '\x1b[32m', // green
+      warn: '\x1b[33m', // yellow
+      error: '\x1b[31m', // red
+      fatal: '\x1b[35m', // magenta
     };
   }
 
   format(entry: LogEntry): string {
     const parts: string[] = [];
-    
+
     // Timestamp
     if (this.options.timestamp && entry.time !== undefined) {
       const timestamp = this.formatTimestamp(entry.time);
@@ -88,16 +88,24 @@ export class PrettyFormatter implements Formatter {
   }
 
   private getAdditionalFields(entry: LogEntry): Record<string, unknown> {
-    const { level: _, time: __, msg: ___, err: ____, name: _____, pid: ______, hostname: _______, ...rest } = entry;
+    const {
+      level: _,
+      time: __,
+      msg: ___,
+      err: ____,
+      name: _____,
+      pid: ______,
+      hostname: _______,
+      ...rest
+    } = entry;
     return rest;
   }
 
   private formatObject(obj: Record<string, unknown>): string {
-    const pairs = Object.keys(obj).map(key => {
+    const pairs = Object.keys(obj).map((key) => {
       const value: unknown = safeStringify.normalize(obj[key]);
-      const formattedValue = typeof value === 'object' && value !== null
-        ? JSON.stringify(value)
-        : String(value);
+      const formattedValue =
+        typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value);
       return `${escapeControlChars(key)}=${escapeControlChars(formattedValue)}`;
     });
     return pairs.join(' ');
@@ -108,12 +116,19 @@ export class PrettyFormatter implements Formatter {
       return String(value);
     }
     // An Error or a serialized one (plain object); any field may be missing
-    const err = value as { name?: string; message?: string; code?: string | number; stack?: unknown };
+    const err = value as {
+      name?: string;
+      message?: string;
+      code?: string | number;
+      stack?: unknown;
+    };
 
     const parts: string[] = [];
-    
+
     if (err.name || err.message) {
-      const errorLine = escapeControlChars(`${err.name || 'Error'}: ${err.message || 'Unknown error'}`);
+      const errorLine = escapeControlChars(
+        `${err.name || 'Error'}: ${err.message || 'Unknown error'}`
+      );
       parts.push(this.colorize(errorLine, '\x1b[31m'));
     }
 
@@ -123,7 +138,11 @@ export class PrettyFormatter implements Formatter {
 
     if (typeof err.stack === 'string') {
       // Keep the stack's own line breaks, but neutralise control characters inside lines.
-      const stack = err.stack.split('\n').slice(1).map((line: string) => escapeControlChars(line)).join('\n');
+      const stack = err.stack
+        .split('\n')
+        .slice(1)
+        .map((line: string) => escapeControlChars(line))
+        .join('\n');
       parts.push(this.colorize(stack, '\x1b[90m'));
     }
 

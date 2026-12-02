@@ -19,7 +19,7 @@ describe('Utils', () => {
     it('should handle circular references', () => {
       const obj: any = { a: 1 };
       obj.self = obj;
-      
+
       const result = stringify.stringify(obj);
       expect(result).toBe('{"a":1,"self":"[Circular]"}');
     });
@@ -32,12 +32,12 @@ describe('Utils', () => {
         date: new Date('2022-01-01'),
         regex: /test/gi,
         set: new Set([1, 2, 3]),
-        map: new Map([['key', 'value']])
+        map: new Map([['key', 'value']]),
       };
 
       const result = stringify.stringify(obj);
       const parsed = JSON.parse(result);
-      
+
       expect(parsed.bigint).toBe('123');
       expect(parsed.func).toBe('[Function: test]');
       expect(parsed.symbol).toBe('Symbol(test)');
@@ -51,7 +51,7 @@ describe('Utils', () => {
       const error = new Error('Test error');
       const result = stringify.stringify({ error });
       const parsed = JSON.parse(result);
-      
+
       expect(parsed.error.name).toBe('Error');
       expect(parsed.error.message).toBe('Test error');
       expect(parsed.error.stack).toBeDefined();
@@ -68,7 +68,7 @@ describe('Utils', () => {
     it('should serialize basic error', () => {
       const error = new Error('Test error');
       const result = serializer.serialize(error);
-      
+
       expect(result.message).toBe('Test error');
       expect(result.name).toBe('Error');
       expect(result.stack).toBeDefined();
@@ -80,9 +80,9 @@ describe('Utils', () => {
       error.errno = -1;
       error.syscall = 'open';
       error.path = '/test/path';
-      
+
       const result = serializer.serialize(error);
-      
+
       expect(result.code).toBe('ERR_TEST');
       expect(result.errno).toBe(-1);
       expect(result.syscall).toBe('open');
@@ -95,7 +95,7 @@ describe('Utils', () => {
       expect(result).toEqual({
         message: 'Not an error',
         name: 'Error',
-        stack: undefined
+        stack: undefined,
       });
     });
 
@@ -103,9 +103,9 @@ describe('Utils', () => {
       const cause = new Error('Cause error');
       const error: any = new Error('Main error');
       error.cause = cause;
-      
+
       const result = serializer.serialize(error);
-      
+
       expect(result.message).toBe('Main error');
       expect(result.cause.message).toBe('Cause error');
     });
@@ -125,9 +125,9 @@ describe('Utils', () => {
       const error: any = new Error('Network error');
       error.address = '127.0.0.1';
       error.port = 8080;
-      
+
       const result = serializer.serialize(error);
-      
+
       expect(result.address).toBe('127.0.0.1');
       expect(result.port).toBe(8080);
     });
@@ -137,9 +137,9 @@ describe('Utils', () => {
       error.customField = 'custom value';
       error.statusCode = 500;
       error.data = { key: 'value' };
-      
+
       const result = serializer.serialize(error);
-      
+
       expect(result.customField).toBe('custom value');
       expect(result.statusCode).toBe(500);
       expect(result.data).toEqual({ key: 'value' });
@@ -149,9 +149,9 @@ describe('Utils', () => {
       const error: any = new Error('Test');
       error.customConstructor = 'should not include';
       error.customProto = 'should not include';
-      
+
       const result = serializer.serialize(error);
-      
+
       // The serializer should not have a customConstructor or customProto
       // since we skip constructor and __proto__ in the original code
       expect(result.customConstructor).toBe('should not include');
@@ -164,9 +164,9 @@ describe('Utils', () => {
       error.undefinedProp = undefined;
       error.nullProp = null;
       error.zeroProp = 0;
-      
+
       const result = serializer.serialize(error);
-      
+
       expect('undefinedProp' in result).toBe(false);
       expect(result.nullProp).toBe(null);
       expect(result.zeroProp).toBe(0);
@@ -175,7 +175,7 @@ describe('Utils', () => {
     it('should handle error without message or name', () => {
       const error: any = {};
       const result = serializer.serialize(error);
-      
+
       expect(result.message).toBe('Unknown error');
       expect(result.name).toBe('Error');
     });
@@ -185,9 +185,9 @@ describe('Utils', () => {
     at Object.<anonymous> (/home/user/project/src/index.js:10:15)
     at Module._compile (node:internal/modules/cjs/loader:1234:30)
     at /home/user/project/node_modules/some-lib/index.js:5:10`;
-      
+
       const enhanced = serializer.enhanceStack(stack);
-      
+
       expect(enhanced).toContain('\x1b[33m'); // Yellow for 'at' lines
       expect(enhanced).toContain('\x1b[90m'); // Gray for node_modules
       expect(enhanced).toContain('\x1b[0m'); // Reset
@@ -205,9 +205,9 @@ describe('Utils', () => {
       middleCause.cause = rootCause;
       const topError: any = new Error('Top error');
       topError.cause = middleCause;
-      
+
       const result = serializer.serialize(topError);
-      
+
       expect(result.message).toBe('Top error');
       expect(result.cause.message).toBe('Middle cause');
       expect(result.cause.cause.message).toBe('Root cause');
@@ -224,9 +224,9 @@ describe('Utils', () => {
     it('should write and read data', () => {
       const data = Buffer.from('Hello, World!');
       const written = buffer.write(data);
-      
+
       expect(written).toBe(true);
-      
+
       const read = buffer.read(data.length);
       expect(read).toEqual(data);
     });
@@ -234,14 +234,14 @@ describe('Utils', () => {
     it('should handle wraparound', () => {
       const data1 = Buffer.from('A'.repeat(80));
       const data2 = Buffer.from('B'.repeat(30));
-      
+
       buffer.write(data1);
       const read = buffer.read(70); // Read most of data1
       expect(read?.length).toBe(70);
-      
+
       const written = buffer.write(data2);
       expect(written).toBe(true);
-      
+
       // Since we're using a circular buffer that overwrites, we should have all data
       const remaining = buffer.readAll();
       expect(remaining.length).toBeGreaterThan(0); // Should have some data
@@ -256,10 +256,10 @@ describe('Utils', () => {
     it('should handle peek without consuming', () => {
       const data = Buffer.from('Test data');
       buffer.write(data);
-      
+
       const peeked = buffer.peek(4);
       expect(peeked?.toString()).toBe('Test');
-      
+
       const read = buffer.read(4);
       expect(read?.toString()).toBe('Test');
     });
@@ -267,7 +267,7 @@ describe('Utils', () => {
     it('should track space correctly', () => {
       expect(buffer.getFreeSpace()).toBe(100);
       expect(buffer.getUsedSpace()).toBe(0);
-      
+
       buffer.write(Buffer.from('X'.repeat(30)));
       expect(buffer.getFreeSpace()).toBe(70);
       expect(buffer.getUsedSpace()).toBe(30);
@@ -276,7 +276,7 @@ describe('Utils', () => {
     it('should handle write exactly at buffer size', () => {
       const smallBuffer = new RingBuffer(10);
       const data = Buffer.from('A'.repeat(10));
-      
+
       const result = smallBuffer.write(data);
       expect(result).toBe(true);
       // The buffer is now exactly full
@@ -287,7 +287,7 @@ describe('Utils', () => {
     it('should handle read exactly at buffer size', () => {
       const smallBuffer = new RingBuffer(10);
       smallBuffer.write(Buffer.from('A'.repeat(10)));
-      
+
       expect(smallBuffer.getUsedSpace()).toBe(10);
 
       // Regression: 1.0.0 returned nothing for a full buffer of 'A' bytes
@@ -305,7 +305,7 @@ describe('Utils', () => {
     it('should handle flush operation', () => {
       buffer.write(Buffer.from('Hello'));
       buffer.write(Buffer.from('World'));
-      
+
       const flushed = buffer.flush();
       expect(flushed.toString()).toBe('HelloWorld');
       expect(buffer.getUsedSpace()).toBe(0);
@@ -314,7 +314,7 @@ describe('Utils', () => {
     it('should handle clear operation', () => {
       buffer.write(Buffer.from('Test data'));
       expect(buffer.getUsedSpace()).toBe(9);
-      
+
       buffer.clear();
       expect(buffer.getUsedSpace()).toBe(0);
       expect(buffer.getFreeSpace()).toBe(100);
@@ -333,45 +333,45 @@ describe('Utils', () => {
       // Fill buffer to capacity
       const data1 = Buffer.from('X'.repeat(100)); // exactly 100 bytes
       expect(buffer.write(data1)).toBe(true);
-      
+
       // Write more data to trigger overwrite (should hit lines 44-45)
       const data2 = Buffer.from('Y'.repeat(20));
       expect(buffer.write(data2)).toBe(true);
-      
+
       // Buffer should show as having data
       expect(buffer.getUsedSpace()).toBeGreaterThan(0);
     });
 
     it('should handle position wrapping edge cases', () => {
       const small = new RingBuffer(10);
-      
+
       // Write data that fills most of buffer
       const data1 = Buffer.from('12345678'); // 8 bytes
       expect(small.write(data1)).toBe(true);
-      
+
       // Read some to move read position
       const partial = small.read(3);
       expect(partial!.toString()).toBe('123');
-      
+
       // Write exactly to boundary to test writePos == size (line 73)
       const data2 = Buffer.from('AB'); // 2 bytes, should hit position 10
       expect(small.write(data2)).toBe(true);
-      
+
       // This should test the position reset logic
       expect(small.getUsedSpace()).toBeGreaterThan(0);
     });
 
     it('should handle getAvailableSpace edge cases', () => {
       const small = new RingBuffer(10);
-      
+
       // Test filled state (line 125)
       small.write(Buffer.from('X'.repeat(10)));
       // When buffer is full but not marked as filled yet
       expect(small.getFreeSpace()).toBe(0); // No free space when writePos reaches size
       small.write(Buffer.from('Y')); // This will trigger overwrite and set filled=true
       expect(small.getFreeSpace()).toBe(0); // Still 0 when filled
-      
-      // Test writePos < readPos case (line 131)  
+
+      // Test writePos < readPos case (line 131)
       small.clear();
       small.write(Buffer.from('ABCDE')); // writePos = 5
       small.read(3); // readPos = 3
@@ -381,7 +381,7 @@ describe('Utils', () => {
 
     it('should handle getAvailableData edge cases', () => {
       const small = new RingBuffer(10);
-      
+
       // Test filled state (line 137)
       small.write(Buffer.from('X'.repeat(10)));
       small.write(Buffer.from('Y')); // Overwrites the oldest byte; the buffer stays full
@@ -393,17 +393,17 @@ describe('Utils', () => {
       const smallBuffer = new RingBuffer(10);
       smallBuffer.write(Buffer.from('ABCDEFGH')); // 8 bytes
       expect(smallBuffer.getUsedSpace()).toBe(8);
-      
+
       smallBuffer.read(6); // Read 6, leaving 'GH'
       expect(smallBuffer.getUsedSpace()).toBe(2);
-      
+
       smallBuffer.write(Buffer.from('IJKLMN')); // Add 6 more, wrapping
       expect(smallBuffer.getUsedSpace()).toBe(8); // Should be 2 + 6 = 8
-      
+
       const peeked = smallBuffer.peek(8);
       expect(peeked).not.toBeNull();
       expect(peeked!.toString()).toBe('GHIJKLMN');
-      
+
       // Peek should not consume data
       expect(smallBuffer.getUsedSpace()).toBe(8);
     });
@@ -416,12 +416,12 @@ describe('Utils', () => {
 
     it('should handle filled buffer state', () => {
       const smallBuffer = new RingBuffer(5);
-      
+
       // Fill the buffer completely
       smallBuffer.write(Buffer.from('ABCDE'));
       expect(smallBuffer.getFreeSpace()).toBe(0);
       expect(smallBuffer.getUsedSpace()).toBe(5);
-      
+
       // Write more data (should overwrite)
       smallBuffer.write(Buffer.from('FG'));
       expect(smallBuffer.getUsedSpace()).toBe(5); // Still full
@@ -429,38 +429,38 @@ describe('Utils', () => {
 
     it('should handle wraparound read correctly', () => {
       const smallBuffer = new RingBuffer(10);
-      
+
       // Write data that doesn't fill completely
       smallBuffer.write(Buffer.from('ABCDEF')); // 6 bytes
       const partial = smallBuffer.read(4); // Read 'ABCD', leaving 'EF'
       expect(partial!.toString()).toBe('ABCD');
-      
+
       smallBuffer.write(Buffer.from('GHIJ')); // 4 bytes, doesn't overflow
-      
+
       const allData = smallBuffer.readAll();
       expect(allData.toString()).toBe('EFGHIJ');
     });
 
     it('should handle getAvailableSpace with wrapped writePos', () => {
       const smallBuffer = new RingBuffer(10);
-      
+
       // Create a situation where writePos < readPos without overflow
       smallBuffer.write(Buffer.from('ABCDEFGH')); // 8 bytes
       smallBuffer.read(6); // Read 6 bytes, readPos = 6, leaves 'GH'
       smallBuffer.write(Buffer.from('IJKLMN')); // 6 bytes, writePos wraps to 4
-      
-      // This creates writePos < readPos scenario  
+
+      // This creates writePos < readPos scenario
       expect(smallBuffer.getFreeSpace()).toBeGreaterThanOrEqual(0);
     });
 
     it('should handle getAvailableData with wrapped positions', () => {
       const smallBuffer = new RingBuffer(10);
-      
+
       // Test wrapped data without complete fill
       smallBuffer.write(Buffer.from('ABCDEFGH')); // 8 bytes
       smallBuffer.read(6); // Read 6, leaves 'GH'
       smallBuffer.write(Buffer.from('IJKL')); // 4 bytes, should wrap
-      
+
       // Should have some data available
       expect(smallBuffer.getUsedSpace()).toBeGreaterThan(0);
     });
@@ -468,38 +468,38 @@ describe('Utils', () => {
     it('should specifically test line 44-45 overwrite condition', () => {
       // Create small buffer to trigger overwrite quickly
       const small = new RingBuffer(3);
-      
+
       // Write exactly buffer size
       expect(small.write(Buffer.from('ABC'))).toBe(true);
-      
+
       // Now buffer is exactly full, filled = true
       // Write more to trigger the overwrite condition at lines 44-45
       expect(small.write(Buffer.from('D'))).toBe(true); // Should return filled state (true)
-      
+
       // Verify state after overwrite
       expect(small.getUsedSpace()).toBeGreaterThan(0);
     });
 
     it('should test line 125 filled condition in getUsedSpace', () => {
       const small = new RingBuffer(3);
-      
+
       // Fill buffer completely to set filled = true
       small.write(Buffer.from('ABC')); // Exactly fills buffer
-      small.write(Buffer.from('D'));   // Overwrites, sets filled = true
-      
+      small.write(Buffer.from('D')); // Overwrites, sets filled = true
+
       // At this point filled = true, so line 125 should execute
       expect(small.getUsedSpace()).toBe(3); // Should return buffer size
     });
 
     it('should test line 137 readPosition < writePosition case', () => {
       const buffer = new RingBuffer(10);
-      
+
       // Write some data
       buffer.write(Buffer.from('ABCDE')); // writePos = 5
-      
+
       // Read less data to ensure readPos < writePos
       buffer.read(2); // readPos = 2, writePos = 5
-      
+
       // This should hit line 137: return this.writePosition - this.readPosition
       const usedSpace = buffer.getUsedSpace();
       expect(usedSpace).toBe(3); // 5 - 2 = 3
@@ -508,26 +508,26 @@ describe('Utils', () => {
     it('should trigger lines 44-45 overwrite condition exactly', () => {
       // Create buffer and carefully set up overwrite condition
       const buffer = new RingBuffer(4);
-      
+
       // Fill buffer but not completely (readPos = 0, writePos = 4, filled = false)
       buffer.write(Buffer.from('ABCD')); // Should be exactly at capacity
-      
+
       // Now write additional data that will cause overwrite
       // This should trigger: if (willOverwrite) { this.readPos = this.writePos; this.filled = true; }
       const result = buffer.write(Buffer.from('E'));
       expect(result).toBe(true);
-      
+
       // Verify that overwrite state was set
       expect(buffer.getUsedSpace()).toBeGreaterThan(0);
     });
 
     it('should trigger line 125 getFreeSpace when filled', () => {
       const buffer = new RingBuffer(3);
-      
+
       // Create filled state: buffer.filled = true
       buffer.write(Buffer.from('ABC')); // Fill completely
-      buffer.write(Buffer.from('D'));   // Overwrite, sets filled = true
-      
+      buffer.write(Buffer.from('D')); // Overwrite, sets filled = true
+
       // Call getFreeSpace which internally calls getAvailableSpace
       // Should hit line 125: return 0;
       const freeSpace = buffer.getFreeSpace();
@@ -536,11 +536,11 @@ describe('Utils', () => {
 
     it('should trigger line 137 getUsedSpace when filled', () => {
       const buffer = new RingBuffer(3);
-      
+
       // Create filled state: buffer.filled = true
-      buffer.write(Buffer.from('ABC')); // Fill completely  
-      buffer.write(Buffer.from('D'));   // Overwrite, sets filled = true
-      
+      buffer.write(Buffer.from('ABC')); // Fill completely
+      buffer.write(Buffer.from('D')); // Overwrite, sets filled = true
+
       // getUsedSpace calls getAvailableData internally
       // Should hit line 137: return this.size;
       const usedSpace = buffer.getUsedSpace();
@@ -549,13 +549,13 @@ describe('Utils', () => {
 
     it('should cover exact overwrite logic with willOverwrite flag', () => {
       const small = new RingBuffer(2);
-      
+
       // Write data that exactly fills the buffer
       expect(small.write(Buffer.from('AB'))).toBe(true);
-      
+
       // This should detect willOverwrite = true and execute lines 44-45
       expect(small.write(Buffer.from('C'))).toBe(true);
-      
+
       // Verify the overwrite happened correctly
       const remaining = small.readAll();
       expect(remaining.length).toBeGreaterThan(0);
@@ -563,37 +563,37 @@ describe('Utils', () => {
 
     it('should force willOverwrite condition for lines 44-45', () => {
       const buffer = new RingBuffer(4);
-      
+
       // Write initial data but don't fill completely
       buffer.write(Buffer.from('AB')); // writePos = 2, readPos = 0
-      
+
       // Read part of it to create a gap
       buffer.read(1); // readPos = 1, writePos = 2, availableSpace = 3
-      
+
       // Now write data larger than availableSpace to force willOverwrite = true
       // availableSpace = 3, so write 4 bytes to force overwrite
       const result = buffer.write(Buffer.from('CDEF')); // 4 > 3, so willOverwrite = true
       expect(result).toBe(true);
-      
+
       // Lines 44-45 should have executed: readPos = writePos, filled = true
       expect(buffer.getUsedSpace()).toBeGreaterThan(0);
     });
 
     it('should create filled=true state for lines 125 and 137', () => {
       const buffer = new RingBuffer(3);
-      
+
       // Create a scenario where filled becomes true
       buffer.write(Buffer.from('AB')); // writePos=2, readPos=0
       buffer.read(1); // readPos=1, writePos=2, availableSpace=2
-      
+
       // Write data that forces overwrite: 3 bytes > 2 available
       buffer.write(Buffer.from('CDE')); // Forces willOverwrite=true, sets filled=true
-      
+
       // Now test line 125: getAvailableSpace() when filled=true
       const freeSpace = buffer.getFreeSpace(); // calls getAvailableSpace()
       expect(freeSpace).toBe(0); // Line 125: return 0
-      
-      // Test line 137: getAvailableData() when filled=true  
+
+      // Test line 137: getAvailableData() when filled=true
       const usedSpace = buffer.getUsedSpace(); // calls getAvailableData()
       expect(usedSpace).toBe(3); // Line 137: return this.size
     });
@@ -610,10 +610,10 @@ describe('Utils', () => {
       const obj = pool.acquire();
       expect(obj).toBeDefined();
       expect(pool.getActiveCount()).toBe(1);
-      
+
       obj.level = 'info';
       obj.msg = 'Test';
-      
+
       pool.release(obj);
       expect(pool.getActiveCount()).toBe(0);
       expect(obj.level).toBeUndefined(); // Should be reset
@@ -622,7 +622,7 @@ describe('Utils', () => {
     it('should reuse released objects', () => {
       const obj1 = pool.acquire();
       pool.release(obj1);
-      
+
       const obj2 = pool.acquire();
       expect(obj2).toBe(obj1); // Same object reference
     });
@@ -631,19 +631,19 @@ describe('Utils', () => {
       // Mock console.warn to suppress output
       const originalWarn = console.warn;
       console.warn = vi.fn();
-      
+
       const objects = [];
       for (let i = 0; i < 15; i++) {
         objects.push(pool.acquire());
       }
-      
+
       expect(pool.getActiveCount()).toBe(15);
       // Should still work even when exceeding max size
-      
+
       // Verify console.warn was called 5 times (for objects 11-15)
       expect(console.warn).toHaveBeenCalledTimes(5);
       expect(console.warn).toHaveBeenCalledWith('Object pool exhausted, creating new object');
-      
+
       // Restore console.warn
       console.warn = originalWarn;
     });
@@ -653,70 +653,70 @@ describe('Utils', () => {
       const obj2 = pool.acquire();
       pool.release(obj1);
       pool.release(obj2);
-      
+
       expect(pool.getPoolSize()).toBeGreaterThan(0);
       expect(pool.getActiveCount()).toBe(0);
-      
+
       pool.clear();
-      
+
       expect(pool.getPoolSize()).toBe(0);
       expect(pool.getActiveCount()).toBe(0);
     });
 
     it('should get pool size', () => {
       expect(pool.getPoolSize()).toBe(5); // Initial size
-      
+
       const obj = pool.acquire();
       expect(pool.getPoolSize()).toBe(4); // One taken
-      
+
       pool.release(obj);
       expect(pool.getPoolSize()).toBe(5); // Returned
     });
 
     it('should resize pool - grow', () => {
       expect(pool.getPoolSize()).toBe(5);
-      
+
       pool.resize(8);
-      
+
       expect(pool.getPoolSize()).toBe(8);
     });
 
     it('should resize pool - shrink', () => {
       expect(pool.getPoolSize()).toBe(5);
-      
+
       pool.resize(3);
-      
+
       expect(pool.getPoolSize()).toBe(3);
     });
 
     it('should resize pool - same size', () => {
       expect(pool.getPoolSize()).toBe(5);
-      
+
       pool.resize(5);
-      
+
       expect(pool.getPoolSize()).toBe(5);
     });
 
     it('should handle null release', () => {
       const initialActive = pool.getActiveCount();
-      
+
       pool.release(null as any);
-      
+
       expect(pool.getActiveCount()).toBe(initialActive);
     });
 
     it('should not add to pool if full', () => {
       // Create a small pool
       const smallPool = new ObjectPool(() => new PoolableLogEntry(), 2, 5);
-      
+
       const obj1 = smallPool.acquire();
       const obj2 = smallPool.acquire();
       const obj3 = smallPool.acquire();
-      
+
       smallPool.release(obj1);
       smallPool.release(obj2);
       expect(smallPool.getPoolSize()).toBe(2); // Pool is full
-      
+
       smallPool.release(obj3); // This should not be added to pool
       expect(smallPool.getPoolSize()).toBe(2); // Still 2
       expect(smallPool.getActiveCount()).toBe(0);
@@ -728,10 +728,10 @@ describe('Utils', () => {
       for (let i = 0; i < 5; i++) {
         objects.push(pool.acquire());
       }
-      
+
       expect(pool.getPoolSize()).toBe(0); // Pool empty
       expect(pool.getActiveCount()).toBe(5);
-      
+
       // Acquire one more (should create new)
       const newObj = pool.acquire();
       expect(newObj).toBeDefined();
@@ -744,13 +744,13 @@ describe('Utils', () => {
       entry.msg = 'test';
       entry.time = Date.now();
       entry.customProp = 'value';
-      
+
       expect(entry.level).toBe('info');
       expect(entry.msg).toBe('test');
       expect(entry.customProp).toBe('value');
-      
+
       entry.reset();
-      
+
       expect(entry.level).toBeUndefined();
       expect(entry.msg).toBeUndefined();
       expect(entry.time).toBeUndefined();
@@ -784,7 +784,7 @@ describe('Utils', () => {
     it('should handle arrays and objects', () => {
       const arr = [1, 2, 3];
       expect(fastJSON.stringify(arr)).toBe('[1,2,3]');
-      
+
       const obj = { a: 1, b: 'two' };
       const result = fastJSON.stringify(obj);
       expect(result).toContain('"a":1');
@@ -796,9 +796,9 @@ describe('Utils', () => {
         extra: 'field',
         level: 'info',
         time: 123456,
-        msg: 'test'
+        msg: 'test',
       };
-      
+
       const result = fastJSON.stringify(entry);
       // Common fields should appear first
       const levelIndex = result.indexOf('"level"');
@@ -810,21 +810,21 @@ describe('Utils', () => {
       // Set cache size to a small value for testing
       (FastJSON as any).cacheSize = 4;
       FastJSON.clearCache();
-      
+
       // Add strings to fill cache
       fastJSON.stringify('string1');
       fastJSON.stringify('string2');
       fastJSON.stringify('string3');
       fastJSON.stringify('string4');
-      
+
       // This should trigger cache cleanup
       fastJSON.stringify('string5');
-      
+
       // Cache should have been partially cleared
       const cacheSize = (FastJSON as any).stringCache.size;
       expect(cacheSize).toBeLessThanOrEqual(4);
       expect(cacheSize).toBeGreaterThan(0);
-      
+
       // Reset cache size
       (FastJSON as any).cacheSize = 1000;
     });
@@ -834,11 +834,11 @@ describe('Utils', () => {
       fastJSON.stringify('cached1');
       fastJSON.stringify('cached2');
       fastJSON.stringify('cached3');
-      
+
       expect((FastJSON as any).stringCache.size).toBeGreaterThan(0);
-      
+
       FastJSON.clearCache();
-      
+
       expect((FastJSON as any).stringCache.size).toBe(0);
     });
 
@@ -851,19 +851,19 @@ describe('Utils', () => {
     it('should handle string escaping edge cases', () => {
       // Test backslash escaping (line 49)
       expect(fastJSON.stringify('test\\path')).toContain('\\\\');
-      
+
       // Test newline escaping (line 51)
       expect(fastJSON.stringify('line\nbreak')).toContain('\\n');
-      
+
       // Test carriage return escaping (line 53)
       expect(fastJSON.stringify('line\rbreak')).toContain('\\r');
-      
+
       // Test tab escaping (line 54)
       expect(fastJSON.stringify('tab\ttab')).toContain('\\t');
-      
+
       // Test backspace escaping (line 53)
       expect(fastJSON.stringify('test\bbackspace')).toContain('\\b');
-      
+
       // Test form feed escaping (line 54)
       expect(fastJSON.stringify('test\fformfeed')).toContain('\\f');
     });
@@ -871,10 +871,10 @@ describe('Utils', () => {
     it('should handle infinite and NaN numbers', () => {
       // Test NaN (line 68)
       expect(fastJSON.stringify(NaN)).toBe('null');
-      
+
       // Test Infinity (line 68)
       expect(fastJSON.stringify(Infinity)).toBe('null');
-      
+
       // Test -Infinity (line 68)
       expect(fastJSON.stringify(-Infinity)).toBe('null');
     });
@@ -927,7 +927,7 @@ describe('Utils', () => {
     it('should reset metrics after snapshot', () => {
       aggregator.recordLog({ level: 'info', time: Date.now() });
       aggregator.recordDropped();
-      
+
       const snapshot1 = aggregator.getSnapshot();
       expect(snapshot1.counts.total).toBe(1);
       expect(snapshot1.counts.dropped).toBe(1);
@@ -951,27 +951,27 @@ describe('Utils', () => {
     it('should track error messages and stack them', () => {
       const error1 = new Error('Test error 1');
       const error2 = new Error('Test error 2');
-      
+
       // Record errors with error objects
-      aggregator.recordLog({ 
-        level: 'error', 
-        time: Date.now(), 
+      aggregator.recordLog({
+        level: 'error',
+        time: Date.now(),
         err: error1,
-        msg: 'Error happened' 
+        msg: 'Error happened',
       });
-      aggregator.recordLog({ 
-        level: 'error', 
-        time: Date.now(), 
+      aggregator.recordLog({
+        level: 'error',
+        time: Date.now(),
         err: error2,
-        msg: 'Another error' 
+        msg: 'Another error',
       });
-      
+
       // Record the same error again
-      aggregator.recordLog({ 
-        level: 'error', 
-        time: Date.now(), 
+      aggregator.recordLog({
+        level: 'error',
+        time: Date.now(),
         err: error1,
-        msg: 'Same error again' 
+        msg: 'Same error again',
       });
 
       const snapshot = aggregator.getSnapshot();
@@ -980,20 +980,20 @@ describe('Utils', () => {
     });
 
     it('should track duration metrics', () => {
-      aggregator.recordLog({ 
-        level: 'info', 
-        time: Date.now(), 
-        duration: 100 
+      aggregator.recordLog({
+        level: 'info',
+        time: Date.now(),
+        duration: 100,
       });
-      aggregator.recordLog({ 
-        level: 'info', 
-        time: Date.now(), 
-        duration: 200 
+      aggregator.recordLog({
+        level: 'info',
+        time: Date.now(),
+        duration: 200,
       });
-      aggregator.recordLog({ 
-        level: 'info', 
-        time: Date.now(), 
-        duration: 150 
+      aggregator.recordLog({
+        level: 'info',
+        time: Date.now(),
+        duration: 150,
       });
 
       const snapshot = aggregator.getSnapshot();
@@ -1005,21 +1005,21 @@ describe('Utils', () => {
       // Error without message
       const errorNoMsg = new Error();
       errorNoMsg.name = 'CustomError';
-      
-      aggregator.recordLog({ 
-        level: 'error', 
-        time: Date.now(), 
-        err: errorNoMsg 
+
+      aggregator.recordLog({
+        level: 'error',
+        time: Date.now(),
+        err: errorNoMsg,
       });
 
       // Error without name
       const errorNoName = new Error('Message only');
       delete (errorNoName as any).name;
-      
-      aggregator.recordLog({ 
-        level: 'error', 
-        time: Date.now(), 
-        err: errorNoName 
+
+      aggregator.recordLog({
+        level: 'error',
+        time: Date.now(),
+        err: errorNoName,
       });
 
       const snapshot = aggregator.getSnapshot();
@@ -1044,7 +1044,7 @@ describe('Utils', () => {
     beforeEach(() => {
       rateLimiter = new RateLimiter({
         maxPerSecond: 5,
-        maxBurst: 10
+        maxBurst: 10,
       });
     });
 
@@ -1072,7 +1072,7 @@ describe('Utils', () => {
       }
 
       // Wait for tokens to restore
-      await new Promise(resolve => setTimeout(resolve, 250));
+      await new Promise((resolve) => setTimeout(resolve, 250));
 
       // Should allow requests again
       expect(rateLimiter.tryAcquire()).toBe(true);
@@ -1081,7 +1081,7 @@ describe('Utils', () => {
     it('should handle different configurations', () => {
       const limiter = new RateLimiter({
         maxPerSecond: 1,
-        maxBurst: 2
+        maxBurst: 2,
       });
 
       expect(limiter.tryAcquire()).toBe(true);
@@ -1126,7 +1126,7 @@ describe('Utils', () => {
     beforeEach(() => {
       rateLimiter = new SlidingWindowRateLimiter({
         maxRequests: 5,
-        windowMs: 1000
+        windowMs: 1000,
       });
     });
 
@@ -1158,7 +1158,7 @@ describe('Utils', () => {
       expect(rateLimiter.tryAcquire()).toBe(false);
 
       // Wait for window to slide
-      await new Promise(resolve => setTimeout(resolve, 1100));
+      await new Promise((resolve) => setTimeout(resolve, 1100));
 
       // Should allow requests again
       expect(rateLimiter.tryAcquire()).toBe(true);
@@ -1181,7 +1181,7 @@ describe('Utils', () => {
     it('should handle different window configurations', () => {
       const limiter = new SlidingWindowRateLimiter({
         maxRequests: 2,
-        windowMs: 500
+        windowMs: 500,
       });
 
       expect(limiter.tryAcquire()).toBe(true);
@@ -1234,13 +1234,13 @@ describe('Utils', () => {
     it('should handle seeded sampling', () => {
       const seededSampler = new Sampler({
         rate: 0.5,
-        seed: 12345
+        seed: 12345,
       });
 
       // Test that it works consistently
       const result1 = seededSampler.shouldSample();
       const result2 = seededSampler.shouldSample();
-      
+
       expect(typeof result1).toBe('boolean');
       expect(typeof result2).toBe('boolean');
     });
@@ -1254,7 +1254,7 @@ describe('Utils', () => {
       sampler.shouldSample();
       sampler.shouldSample();
       sampler.reset();
-      
+
       // Should continue working after reset
       expect(typeof sampler.shouldSample()).toBe('boolean');
     });
@@ -1278,11 +1278,11 @@ describe('Utils', () => {
       // Test invalid rate in constructor
       expect(() => new Sampler({ rate: -1 })).toThrow('Sampling rate must be between 0 and 1');
       expect(() => new Sampler({ rate: 2 })).toThrow('Sampling rate must be between 0 and 1');
-      
+
       // Test exact boundaries
       const zeroSampler = new Sampler({ rate: 0 });
       expect(zeroSampler.shouldSample()).toBe(false);
-      
+
       const oneSampler = new Sampler({ rate: 1 });
       expect(oneSampler.shouldSample()).toBe(true);
     });
@@ -1297,7 +1297,7 @@ describe('Utils', () => {
         windowSize: 100,
         targetRate: 10,
         minRate: 0.1,
-        maxRate: 0.9
+        maxRate: 0.9,
       });
 
       expect(typeof adaptiveSampler.shouldSample()).toBe('boolean');
@@ -1311,16 +1311,16 @@ describe('Utils', () => {
 
   describe('FastJSON Additional', () => {
     let fastJSON: FastJSON;
-    
+
     beforeEach(() => {
       fastJSON = new FastJSON();
     });
 
     it('should handle functions and symbols', () => {
       const obj = {
-        func: function() {},
+        func: function () {},
         sym: Symbol('test'),
-        num: 123
+        num: 123,
       };
       const result = fastJSON.stringify(obj);
       expect(result).toBe('{"num":123}');
@@ -1336,14 +1336,14 @@ describe('Utils', () => {
 
     it('should enqueue and process items', async () => {
       const processed: any[] = [];
-      
+
       queue.enqueue({ data: 'test1', size: 5 });
       queue.enqueue({ data: 'test2', size: 5 });
-      
+
       await queue.process(async (item) => {
         processed.push(item);
       });
-      
+
       // Process might only get one item at a time due to concurrency
       expect(processed.length).toBeGreaterThanOrEqual(1);
       expect(processed[0].data).toBe('test1');
@@ -1354,18 +1354,18 @@ describe('Utils', () => {
         const canAdd = queue.enqueue({ data: `test${i}`, size: 1 });
         expect(canAdd).toBe(true);
       }
-      
+
       const canAdd = queue.enqueue({ data: 'test5', size: 1 });
       expect(canAdd).toBe(false); // Hit high water mark
     });
 
     it('should drain properly', async () => {
       queue.enqueue({ data: 'test', size: 5 });
-      
+
       const processPromise = queue.process(async () => {
-        await new Promise(resolve => setTimeout(resolve, 10));
+        await new Promise((resolve) => setTimeout(resolve, 10));
       });
-      
+
       await queue.drain();
       await processPromise;
       expect(queue.size()).toBe(0);
@@ -1383,11 +1383,15 @@ describe('Utils', () => {
       // Add some log entries with durations to get performance metrics (lines 190-196)
       aggregator.recordLog({ level: 'info', time: Date.now(), duration: 100 });
       aggregator.recordLog({ level: 'info', time: Date.now(), duration: 200 });
-      aggregator.recordLog({ level: 'error', time: Date.now(), err: { name: 'TestError', message: 'Test error' } });
+      aggregator.recordLog({
+        level: 'error',
+        time: Date.now(),
+        err: { name: 'TestError', message: 'Test error' },
+      });
       aggregator.recordDropped();
-      
+
       const prometheus = aggregator.toPrometheus('test');
-      
+
       expect(prometheus).toContain('# HELP test_logs_total Total number of logs');
       expect(prometheus).toContain('# TYPE test_logs_total counter');
       expect(prometheus).toContain('test_logs_total 3');
@@ -1395,7 +1399,7 @@ describe('Utils', () => {
       expect(prometheus).toContain('test_logs_by_level_total{level="error"} 1');
       expect(prometheus).toContain('test_errors_total 1');
       expect(prometheus).toContain('test_dropped_total 1');
-      
+
       // Performance metrics (lines 190-196)
       expect(prometheus).toContain('test_duration_milliseconds{quantile="0.5"}');
       expect(prometheus).toContain('test_duration_milliseconds{quantile="0.95"}');
@@ -1404,18 +1408,18 @@ describe('Utils', () => {
       expect(prometheus).toContain('test_duration_milliseconds_count 2');
       expect(prometheus).toContain('test_throughput_current');
     });
-    
+
     it('should use default prefix when none provided', () => {
       aggregator.recordLog({ level: 'info', time: Date.now() });
-      
+
       const prometheus = aggregator.toPrometheus();
-      
+
       expect(prometheus).toContain('hyperlog_logs_total');
     });
-    
+
     it('should handle empty metrics without performance data', () => {
       const prometheus = aggregator.toPrometheus();
-      
+
       expect(prometheus).toContain('hyperlog_logs_total 0');
       expect(prometheus).not.toContain('duration_milliseconds_sum');
     });

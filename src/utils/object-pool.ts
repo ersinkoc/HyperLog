@@ -13,7 +13,7 @@ export class ObjectPool<T extends Poolable> {
     this.factory = factory;
     this.size = initialSize;
     this.maxSize = maxSize;
-    
+
     // Pre-fill the pool
     for (let i = 0; i < initialSize; i++) {
       this.pool.push(factory());
@@ -22,7 +22,7 @@ export class ObjectPool<T extends Poolable> {
 
   acquire(): T {
     let obj: T;
-    
+
     if (this.pool.length > 0) {
       obj = this.pool.pop()!;
     } else if (this.activeCount < this.maxSize) {
@@ -32,17 +32,17 @@ export class ObjectPool<T extends Poolable> {
       console.warn('Object pool exhausted, creating new object');
       obj = this.factory();
     }
-    
+
     this.activeCount++;
     return obj;
   }
 
   release(obj: T): void {
     if (!obj) return;
-    
+
     obj.reset();
     this.activeCount--;
-    
+
     if (this.pool.length < this.size) {
       this.pool.push(obj);
     }
