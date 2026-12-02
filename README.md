@@ -238,7 +238,7 @@ app.use(hyperlog.expressLogger({
   includeQuery: true,
   includeHeaders: ['user-agent'],
   customProps: (req, res) => ({
-    userId: req.user?.id
+    userId: (req as { user?: { id: string } }).user?.id // set by your auth middleware
   })
 }));
 ```

@@ -4,6 +4,17 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+### Documentation
+
+- README, Express middleware: the `customProps` example read `req.user?.id`, which does not
+  compile in TypeScript (the middleware's `Request` type has no `user`). The example now
+  reads it through a cast.
+
+### Internal
+
+- Every TypeScript example of the README runs as a test (`tests/readme/`), with a drift
+  guard that fails when a README example changes without the test.
+
 ## [1.3.0] - 2026-12-02
 
 ### Fixed
