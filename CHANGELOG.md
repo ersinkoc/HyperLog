@@ -4,6 +4,8 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-02
+
 ### Changed
 
 - The package is now `"type": "module"` and is built with tsup into one bundled file per
