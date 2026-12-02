@@ -4,6 +4,8 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-02
+
 ### Fixed
 
 - Redaction: objects with a `toJSON()` method (class instances, ORM records, ...) were
