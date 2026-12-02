@@ -4,6 +4,20 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Redaction: objects with a `toJSON()` method (class instances, ORM records, ...) were
+  passed through unredacted, so the fields their `toJSON()` returns were written as-is.
+  The value `toJSON()` returns is now redacted; a `toJSON()` that throws is written as
+  `"[toJSON threw: ...]"`, as the serializer already did.
+- Redaction compared field names and path segments case-sensitively, so
+  `redact: ['authorization']` did not redact an `Authorization` header. Matching now
+  ignores case (documented in the README).
+- `HTTPTransport`: an IPv6 URL such as `http://[::1]:8080/` failed with
+  `getaddrinfo ENOTFOUND [::1]`, and credentials in the URL (`https://user:pass@host/`)
+  were dropped. The brackets are removed for the connection, and URL credentials are sent
+  as a Basic `Authorization` header unless `headers` sets one.
+
 ## [1.2.1] - 2026-12-02
 
 ### Fixed

@@ -10,9 +10,12 @@ function isLeaf(value: object): boolean {
     value instanceof Date ||
     value instanceof RegExp ||
     ArrayBuffer.isView(value) ||
-    value instanceof ArrayBuffer ||
-    (typeof (value as { toJSON?: unknown }).toJSON === 'function' && !Array.isArray(value))
+    value instanceof ArrayBuffer
   );
+}
+
+function hasToJSON(value: object): value is { toJSON(): unknown } {
+  return typeof (value as { toJSON?: unknown }).toJSON === 'function' && !Array.isArray(value);
 }
 
 function setKey(target: Record<string, unknown>, key: string, value: unknown): void {
@@ -33,9 +36,10 @@ export class Redactor {
   private paths: string[][];
   private errorSerializer = new ErrorSerializer();
 
+  /** Field names and path segments are compared case-insensitively. */
   constructor(fields: string[]) {
-    this.keys = new Set(fields.filter(f => !f.includes('.')));
-    this.paths = fields.filter(f => f.includes('.')).map(f => f.split('.'));
+    this.keys = new Set(fields.filter(f => !f.includes('.')).map(f => f.toLowerCase()));
+    this.paths = fields.filter(f => f.includes('.')).map(f => f.toLowerCase().split('.'));
   }
 
   redact<T extends object>(entry: T): T {
@@ -63,6 +67,22 @@ export class Redactor {
       }
     }
     if (isLeaf(value)) return value;
+
+    if (hasToJSON(value)) {
+      // The output contains what toJSON() returns, so that is what gets redacted.
+      let json: unknown;
+      try {
+        json = value.toJSON();
+      } catch (err) {
+        return '[toJSON threw: ' + (err instanceof Error ? err.message : String(err)) + ']';
+      }
+      seen.set(value, '[Circular]');
+      try {
+        return this.visit(json, matchers, depth + 1, seen);
+      } finally {
+        seen.delete(value);
+      }
+    }
 
     if (value instanceof Map) {
       // Map entries are serialized as object keys, so they are redacted like them.
@@ -129,6 +149,7 @@ export class Redactor {
     depth: number,
     seen: Map<object, unknown>
   ): unknown {
+    key = key.toLowerCase();
     if (this.keys.has(key)) return REDACTED;
 
     const next: Matcher[] = [];

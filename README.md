@@ -108,7 +108,9 @@ const logger = hyperlog.create({
 ```
 
 Redacted values become `"[REDACTED]"` in the output; the objects you pass in are never
-modified.
+modified. Names and path segments are compared case-insensitively (`'authorization'` also
+redacts `Authorization`), Map and Set contents are redacted like objects and arrays, and
+objects with a `toJSON()` method are redacted in the form `toJSON()` returns.
 
 ### Context Management
 
@@ -192,7 +194,9 @@ new StreamTransport({
 ```
 
 The batch is posted as `{"logs": [...]}` with `Content-Type: application/json` (custom
-`headers` are added to it).
+`headers` are added to it). Credentials in the URL (`https://user:pass@logs.example.com`)
+are sent as a Basic `Authorization` header unless `headers` sets one; IPv6 hosts are
+written in brackets (`http://[::1]:8080/`).
 
 ## Multiple Transports
 

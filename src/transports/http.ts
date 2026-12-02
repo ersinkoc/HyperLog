@@ -20,6 +20,15 @@ export interface HTTPTransportOptions {
   };
 }
 
+/** Percent-decodes a URL component, keeping it as-is when it is not valid encoding. */
+function decodeComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export class HTTPTransport implements Transport {
   type = 'http';
   level?: LogLevel;
@@ -45,6 +54,15 @@ export class HTTPTransport implements Transport {
       throw new Error(`HTTPTransport url must use http or https: ${options.url}`);
     }
     this.level = options.level;
+    // Credentials in the URL (https://user:pass@host/) become Basic auth, as in a
+    // browser or curl, unless an Authorization header is given explicitly.
+    const credentials: Record<string, string> = {};
+    const hasAuthorization = Object.keys(options.headers ?? {}).some(name => name.toLowerCase() === 'authorization');
+    if ((url.username || url.password) && !hasAuthorization) {
+      const user = decodeComponent(url.username);
+      const password = decodeComponent(url.password);
+      credentials.Authorization = 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64');
+    }
     this.options = {
       method: 'POST',
       batchSize: 100,
@@ -53,7 +71,7 @@ export class HTTPTransport implements Transport {
       retry: { attempts: 3, delay: 1000, backoff: 2 },
       ...options,
       // User headers are added to (not substituted for) the JSON content type.
-      headers: { 'Content-Type': 'application/json', ...options.headers }
+      headers: { 'Content-Type': 'application/json', ...credentials, ...options.headers }
     };
     
     this.startFlushTimer();
@@ -125,7 +143,8 @@ export class HTTPTransport implements Transport {
       const data = '{"logs":[' + logs.join(',') + ']}';
       
       const reqOptions = {
-        hostname: url.hostname,
+        // URL keeps IPv6 literals in brackets ("[::1]"); http.request wants the bare address.
+        hostname: url.hostname.startsWith('[') ? url.hostname.slice(1, -1) : url.hostname,
         port: url.port || (isHttps ? 443 : 80),
         path: url.pathname + url.search,
         method: this.options.method || 'POST',
