@@ -4,6 +4,8 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-02
+
 ### Fixed
 
 - Redaction: keys inside `Map` values and `Set` elements were not redacted, so
