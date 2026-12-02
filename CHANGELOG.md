@@ -4,6 +4,8 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-02
+
 ### Fixed
 
 - `fastify.register(hyperlog.fastifyLogger(...))`, the README's Fastify example, did not compile against Fastify 5's types (TS2769): HyperLog's `FastifyReply.getHeader()` returned `string | undefined`, while Fastify's returns `string | number | string[] | undefined`. The type now matches Fastify's. Code in a `customProps` callback that reads `reply.getHeader()` may need to narrow the value, since header values can be numbers or arrays at runtime. The README example is now type-checked against the real Fastify types.

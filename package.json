@@ -1,6 +1,6 @@
 {
   "name": "@oxog/hyperlog",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Fast, zero-dependency Node.js logger: JSON/pretty/logfmt output, file rotation, HTTP and syslog transports, redaction, Express & Fastify middleware",
   "keywords": [
     "logger",
