@@ -23,7 +23,7 @@ export class RateLimiter {
   tryAcquire(): boolean {
     this.refill();
 
-    if (this.tokens > 0) {
+    if (this.tokens >= 1) {
       this.tokens--;
       return true;
     }
@@ -36,14 +36,13 @@ export class RateLimiter {
     const now = Date.now();
     const elapsed = now - this.lastRefill;
     
-    // Refill tokens proportionally to elapsed time
-    const refillAmount = (elapsed / this.windowMs) * this.maxPerSecond;
-    if (refillAmount >= 1) {
-      const tokensToAdd = Math.floor(refillAmount);
-      this.tokens = Math.min(this.maxBurst, this.tokens + tokensToAdd);
-      // Update lastRefill only for the tokens we actually added
-      this.lastRefill += Math.floor(tokensToAdd * this.windowMs / this.maxPerSecond);
-    }
+    if (elapsed <= 0) return;
+
+    // Refill proportionally to elapsed time, keeping fractions of a token. (Whole
+    // tokens with a rounded-down lastRefill advance let the clock stand still when a
+    // token takes less than 1 ms, so every call got a token.)
+    this.tokens = Math.min(this.maxBurst, this.tokens + (elapsed / this.windowMs) * this.maxPerSecond);
+    this.lastRefill = now;
   }
 
   getDroppedCount(): number {
@@ -56,7 +55,7 @@ export class RateLimiter {
 
   getAvailableTokens(): number {
     this.refill();
-    return this.tokens;
+    return Math.floor(this.tokens);
   }
 }
 

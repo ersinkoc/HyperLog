@@ -4,6 +4,20 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Redaction: keys inside `Map` values and `Set` elements were not redacted, so
+  `logger.info({ headers: new Map([['authorization', token]]) })` with
+  `redact: ['authorization']` wrote the token. Maps and Sets are now redacted like objects
+  and arrays (and still serialize as before).
+- Redaction: an object logged under two keys was redacted only as seen at the first key,
+  so with `redact: ['a.secret']`, `logger.info({ b: obj, a: obj })` wrote `a.secret`. Each
+  occurrence is now redacted for its own path.
+- `RateLimiter` (and `rateLimit` in the logger) let far more than `maxPerSecond` through
+  whenever a token takes less than 1 ms to refill or its refill time is not a whole number
+  of milliseconds: 1500/s allowed about 6500 logs a second and 2500/s did not limit at
+  all. Tokens now refill continuously at exactly `maxPerSecond`.
+
 ## [1.2.0] - 2026-12-02
 
 ### Changed
