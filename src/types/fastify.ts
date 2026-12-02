@@ -14,7 +14,8 @@ export interface FastifyRequest {
 export interface FastifyReply {
   statusCode: number;
   header(key: string, value: string): void;
-  getHeader(key: string): string | undefined;
+  // Same as Fastify's own reply.getHeader(): header values may be numbers or arrays
+  getHeader(key: string): string | number | string[] | undefined;
 }
 
 export interface FastifyInstance {

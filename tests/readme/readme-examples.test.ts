@@ -416,12 +416,7 @@ describe('README examples', () => {
   it('Fastify Plugin', async () => {
     const { logger, lines } = testLogger();
     const app = Fastify();
-    // Typed loosely: with Fastify 5's own types, `register(hyperlog.fastifyLogger(...))`
-    // does not compile (HyperLog's FastifyReply.getHeader returns `string | undefined`,
-    // Fastify's returns `string | number | string[] | undefined`). It runs fine.
-    const fastify = app as unknown as {
-      register(plugin: ReturnType<typeof hyperlog.fastifyLogger>): unknown;
-    };
+    const fastify = app;
     // README:begin
     fastify.register(hyperlog.fastifyLogger({
       logger,

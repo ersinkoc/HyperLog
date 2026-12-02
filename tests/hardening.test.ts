@@ -720,7 +720,7 @@ describe('middleware', () => {
     const transport = memoryTransport();
     const logger = new Logger({ transports: [transport] });
     const app = Fastify();
-    app.register(fastifyLogger({ logger, includeBody: true }) as any);
+    app.register(fastifyLogger({ logger, includeBody: true }));
     app.post('/hello', async () => ({ ok: true }));
     app.get('/boom', async () => {
       throw new Error('kaboom');
