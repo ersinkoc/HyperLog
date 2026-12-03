@@ -4,6 +4,13 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `StreamTransport`: `close()` left the `'error'` listener the constructor adds on
+  `process.stdout` / `process.stderr` (which are never ended), so every closed transport
+  on stdout kept a listener and the eleventh triggered `MaxListenersExceededWarning`.
+  `close()` now removes it.
+
 ## [1.3.1] - 2026-12-02
 
 ### Fixed

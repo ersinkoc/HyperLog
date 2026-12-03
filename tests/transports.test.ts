@@ -181,6 +181,14 @@ describe('Transports', () => {
       console.error = originalError;
     });
 
+    it('close() removes its error listener from process.stdout', async () => {
+      const before = process.stdout.listenerCount('error');
+      for (let i = 0; i < 3; i++) {
+        await new StreamTransport({ stream: process.stdout }).close();
+      }
+      expect(process.stdout.listenerCount('error')).toBe(before);
+    });
+
     it('should handle different formatters', () => {
       transport = new StreamTransport({
         stream: mockStream,

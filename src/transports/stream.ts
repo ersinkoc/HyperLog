@@ -14,6 +14,9 @@ export class StreamTransport implements Transport {
   private stream: NodeJS.WritableStream | Writable;
   private formatter: JSONFormatter;
   private formatFunc?: (entry: LogEntry) => string;
+  private onStreamError = (err: Error): void => {
+    console.error('Stream write error:', err);
+  };
 
   constructor(options: StreamTransportOptions) {
     this.level = options.level;
@@ -27,9 +30,7 @@ export class StreamTransport implements Transport {
 
     // Handle stream errors
     if (this.stream && typeof this.stream.on === 'function') {
-      this.stream.on('error', (err) => {
-        console.error('Stream write error:', err);
-      });
+      this.stream.on('error', this.onStreamError);
     }
   }
 
@@ -55,6 +56,8 @@ export class StreamTransport implements Transport {
     return new Promise((resolve) => {
       const stream = this.stream as Writable;
       if (stream === (process.stdout as unknown) || stream === (process.stderr as unknown)) {
+        // The stream outlives the transport: drop the listener the constructor added.
+        stream.removeListener('error', this.onStreamError);
         resolve();
       } else if (stream.writableFinished || stream.destroyed) {
         resolve();
