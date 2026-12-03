@@ -14,6 +14,7 @@ export interface HTTPTransportOptions {
   flushInterval?: number;
   timeout?: number;
   retry?: {
+    /** Attempts per batch, including the first one. Values below 1 (or NaN) mean 1. */
     attempts: number;
     delay: number;
     backoff?: number;
@@ -117,16 +118,18 @@ export class HTTPTransport implements Transport {
 
   private async sendWithRetry(logs: string[]): Promise<void> {
     const retry = this.options.retry || { attempts: 3, delay: 1000 };
+    // A batch is always sent at least once: attempts 0 (or NaN) used to drop it unsent.
+    const attempts = retry.attempts >= 1 ? Math.floor(retry.attempts) : 1;
     let lastError: Error | undefined;
 
-    for (let attempt = 0; attempt < retry.attempts; attempt++) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
       try {
         await this.send(logs);
         return;
       } catch (err) {
         lastError = err as Error;
 
-        if (attempt < retry.attempts - 1) {
+        if (attempt < attempts - 1) {
           const delay = retry.delay * Math.pow(retry.backoff || 1, attempt);
           await this.sleep(delay);
         }

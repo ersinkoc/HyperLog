@@ -315,7 +315,12 @@ export class LogCLI {
       stats.levels[level] = (stats.levels[level] || 0) + 1;
 
       if (entry.err) {
-        const errorKey = `${entry.err.name}: ${entry.err.message}`;
+        // Parsed JSON: an object, or a string/number/boolean (e.g. a thrown string)
+        const err = entry.err as object | string | number | boolean;
+        const errorKey =
+          typeof err === 'object'
+            ? `${entry.err.name}: ${entry.err.message}`
+            : `Error: ${String(err)}`;
         stats.errors[errorKey] = (stats.errors[errorKey] || 0) + 1;
       }
 

@@ -4,6 +4,18 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- A non-Error `err` value, such as a thrown string (`logger.error({ err: 'connection refused' })`),
+  made `LogfmtFormatter` and `SyslogTransport` with `rfc3164: false` throw, so the entry was
+  lost and `hyperlog convert --to logfmt` stopped with an error. RFC 3164 syslog messages
+  showed `Error: Unknown error`, the CSV `err` column `Error` and `hyperlog analyze`
+  `undefined: undefined` instead of the value. The value is now written as the error
+  message everywhere.
+- `HTTPTransport`: `retry: { attempts: 0 }` (or `NaN`) never sent a batch; every log was
+  dropped with `Failed to send logs after retries: undefined`. A batch is now always sent at
+  least once.
+
 ## [1.3.2] - 2026-12-03
 
 ### Fixed

@@ -31,7 +31,10 @@ export class LogfmtFormatter implements Formatter {
     }
 
     // Add error fields
-    if (entry.err) {
+    if (entry.err && typeof entry.err !== 'object') {
+      // A thrown string or number: the value itself is the message.
+      pairs.push(`error=${this.formatValue(entry.err)}`);
+    } else if (entry.err) {
       const err = entry.err;
       if (err.message) {
         pairs.push(`error=${this.formatValue(err.message)}`);

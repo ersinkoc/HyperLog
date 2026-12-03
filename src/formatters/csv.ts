@@ -46,6 +46,7 @@ export class CSVFormatter implements Formatter {
     }
 
     if (field === 'err' && entry.err) {
+      if (typeof entry.err !== 'object') return entry.err;
       return entry.err.message || entry.err.name || 'Error';
     }
 

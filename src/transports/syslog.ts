@@ -199,15 +199,19 @@ export class SyslogTransport implements Transport {
       elements.push(`[meta@32473 ${params}]`);
     }
 
-    // Add error data
+    // Add error data (`err` may also be a thrown string or number)
     if (err) {
+      const error = (typeof err === 'object' ? err : { message: err }) as {
+        name?: unknown;
+        message?: unknown;
+        code?: unknown;
+      };
       const errorParams = [
-        `name="${this.escapeSDParam(err.name || 'Error')}"`,
-        `message="${this.escapeSDParam(err.message || '')}"`,
+        `name="${this.escapeSDParam(error.name ? this.stringValue(error.name) : 'Error')}"`,
+        `message="${this.escapeSDParam(error.message ? this.stringValue(error.message) : '')}"`,
       ];
-      if ('code' in err && err.code) {
-        // eslint-disable-next-line @typescript-eslint/no-base-to-string -- Node.js error codes are strings or numbers
-        errorParams.push(`code="${this.escapeSDParam(String(err.code))}"`);
+      if (error.code) {
+        errorParams.push(`code="${this.escapeSDParam(this.stringValue(error.code))}"`);
       }
       elements.push(`[error@32473 ${errorParams.join(' ')}]`);
     }
@@ -243,6 +247,10 @@ export class SyslogTransport implements Transport {
 
     const { level: _, time: __, hostname: ___, pid: ____, name: _____, err, ...meta } = entry;
 
+    if (err && typeof err !== 'object') {
+      // A thrown string or number: the value itself is the message.
+      return escapeControlChars(this.stringValue(err));
+    }
     if (err) {
       return escapeControlChars(`${err.name || 'Error'}: ${err.message || 'Unknown error'}`);
     }
