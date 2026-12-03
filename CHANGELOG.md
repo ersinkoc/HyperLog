@@ -4,6 +4,8 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-03
+
 ### Fixed
 
 - `StreamTransport`: `close()` left the `'error'` listener the constructor adds on
