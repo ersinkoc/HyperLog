@@ -271,7 +271,7 @@ hyperlog convert app.log --to csv
 # Merge files, sorted by time
 hyperlog merge a.log b.log --sort time
 
-# Extract time range
+# Extract time range (all of January, UTC)
 hyperlog extract app.log --from "2024-01-01" --to "2024-01-31"
 
 # Performance analysis
@@ -280,6 +280,11 @@ hyperlog perf app.log --slow 1000
 hyperlog --help
 hyperlog --version
 ```
+
+`extract` keeps entries with `--from <= time <= --to`. A date-only value (`YYYY-MM-DD`) is
+midnight UTC, except that a date-only `--to` includes that whole day: `--to 2024-01-31`
+keeps entries up to `2024-01-31T23:59:59.999Z`. Bounds with a time part (for example
+`2024-01-31T12:00:00Z`) are used as given.
 
 Control characters in log content are escaped before printing, so a crafted log line
 cannot inject terminal escape sequences.

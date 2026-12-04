@@ -4,6 +4,13 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- `hyperlog extract --to 2024-01-31` (a date without a time part) now includes the whole of
+  Jan 31 (UTC). The date was used as midnight, so every entry from that day was left out.
+  A date-only `--from` still starts at midnight UTC, and bounds with a time part are
+  unchanged.
+
 ### Fixed
 
 - A non-Error `err` value, such as a thrown string (`logger.error({ err: 'connection refused' })`),

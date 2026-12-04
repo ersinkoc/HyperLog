@@ -32,7 +32,7 @@ const COMMANDS = {
   analyze: 'Analyze log patterns and statistics',
   convert: 'Convert JSON logs to csv, logfmt or json (--to)',
   merge: 'Merge multiple log files (--sort time)',
-  extract: 'Extract logs by time range (--from, --to)',
+  extract: 'Extract logs by time range (--from, --to; a date-only --to includes that day)',
   perf: 'Performance analysis of "duration" fields (--slow ms)',
 };
 
@@ -99,6 +99,10 @@ function parseJSONLine(line: string): LogEntry | undefined {
     return undefined;
   }
 }
+
+/** A calendar date without a time part, e.g. `2024-01-31` (parsed as midnight UTC). */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function parseTime(value: unknown): number {
   if (typeof value === 'number') return value;
@@ -438,11 +442,15 @@ export class LogCLI {
       throw new CliError(`Invalid date in --from/--to: ${from} / ${to}`);
     }
 
+    // A date-only --to (YYYY-MM-DD) includes that whole day (UTC): entries before the next
+    // midnight match. Bounds with a time part (and --from) are used as given.
+    const toEnd = DATE_ONLY.test(to) ? toTime + DAY_MS : undefined;
+
     for await (const line of readLines(filename)) {
       const entry = parseJSONLine(line);
       if (!entry) continue;
       const time = parseTime(entry.time);
-      if (time >= fromTime && time <= toTime) {
+      if (time >= fromTime && (toEnd === undefined ? time <= toTime : time < toEnd)) {
         this.io.out(line);
       }
     }

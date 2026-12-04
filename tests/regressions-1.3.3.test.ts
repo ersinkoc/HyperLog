@@ -93,3 +93,48 @@ describe('HTTPTransport retry.attempts', () => {
     }
   });
 });
+
+describe('hyperlog extract date-only bounds', () => {
+  let dir: string;
+  afterEach(() => {
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  async function extract(from: string, to: string): Promise<string[]> {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hyperlog-extract-'));
+    const file = path.join(dir, 'app.log');
+    const times = [
+      '2023-12-31T23:59:59.999Z',
+      '2024-01-01T00:00:00.000Z',
+      '2024-01-31T00:00:00.000Z',
+      '2024-01-31T12:00:00.000Z',
+      '2024-01-31T23:59:59.999Z',
+      '2024-02-01T00:00:00.000Z',
+    ];
+    fs.writeFileSync(file, times.map((time) => JSON.stringify({ time, msg: time })).join('\n'));
+    const out: string[] = [];
+    const code = await runCli(['extract', file, '--from', from, '--to', to], {
+      out: (line) => out.push(line),
+      err: () => {},
+    });
+    expect(code).toBe(0);
+    return out.map((line) => (JSON.parse(line) as { msg: string }).msg);
+  }
+
+  it('a date-only --to includes that whole day (UTC); --from starts at midnight', async () => {
+    expect(await extract('2024-01-01', '2024-01-31')).toEqual([
+      '2024-01-01T00:00:00.000Z',
+      '2024-01-31T00:00:00.000Z',
+      '2024-01-31T12:00:00.000Z',
+      '2024-01-31T23:59:59.999Z',
+    ]);
+  });
+
+  it('bounds with a time part are used as given', async () => {
+    expect(await extract('2024-01-01T00:00:00.000Z', '2024-01-31T12:00:00.000Z')).toEqual([
+      '2024-01-01T00:00:00.000Z',
+      '2024-01-31T00:00:00.000Z',
+      '2024-01-31T12:00:00.000Z',
+    ]);
+  });
+});
