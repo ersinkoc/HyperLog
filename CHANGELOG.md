@@ -4,6 +4,19 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Express middleware: a `customProps` callback that threw escaped from the response's `finish`
+  event as an uncaught exception, which stops the process, and the request was never logged.
+  Fastify plugin: the `onResponse` hook rejected and the request was never logged. The error is
+  now logged with `console.error` and the request is logged without the custom properties.
+- `AsyncWriteQueue`: an `onError` callback that threw became an unhandled promise rejection
+  (stops the process on Node 15 and later). It is now logged with `console.error`.
+- `logger.close()`: a transport whose `close()` threw synchronously stopped the transports after
+  it from being closed (file buffers not flushed), and a rejecting `close()` made `logger.close()`
+  reject before the other transports had finished. Every transport is now closed, then
+  `close()` rejects with the first error.
+
 ## [1.3.4] - 2026-12-04
 
 ### Fixed

@@ -172,6 +172,7 @@ process.on('SIGTERM', async () => {
 
 File transports also flush automatically on exit. HTTP batches are sent when the event
 loop empties, but not after `process.exit()`, so close the logger first.
+`close()` closes every transport even when one of them fails, then rejects with the first error.
 
 ### HTTP Transport
 
@@ -210,6 +211,12 @@ const logger = hyperlog.create({
   ]
 });
 ```
+
+Errors thrown by your callbacks: a transport whose `write()` throws or rejects is reported with
+`console.error` and still receives the next entries, and the other transports are not affected.
+A `customProps` (Express/Fastify) or metrics `onReport` callback that throws is reported with
+`console.error` (prefix `hyperlog:`) and the request is still logged / the timer keeps running.
+A `filter` that throws throws from the logging call.
 
 ### Syslog Transport
 

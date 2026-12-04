@@ -99,7 +99,13 @@ export function expressLogger(options: ExpressLoggerOptions = {}) {
       };
 
       if (customProps) {
-        Object.assign(responseData, customProps(req, res));
+        // Nobody awaits this hook: a failing customProps is reported and the
+        // request is still logged, without the custom properties.
+        try {
+          Object.assign(responseData, customProps(req, res));
+        } catch (err) {
+          console.error('hyperlog: customProps callback threw:', err);
+        }
       }
 
       const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';

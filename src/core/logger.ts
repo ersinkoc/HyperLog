@@ -385,12 +385,15 @@ export class Logger {
       this.shared.metricsInterval = undefined;
     }
 
-    await Promise.all(
-      // eslint-disable-next-line @typescript-eslint/await-thenable -- transports may close synchronously; Promise.all takes plain values too
-      this.shared.transports.map((transport) =>
-        transport.close ? transport.close() : Promise.resolve()
-      )
+    // Every transport is closed even when one fails (synchronously or not);
+    // then close() rejects with the first failure.
+    const results = await Promise.allSettled(
+      this.shared.transports.map(async (transport) => {
+        if (transport.close) await transport.close();
+      })
     );
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed) throw failed.reason;
   }
 
   /**

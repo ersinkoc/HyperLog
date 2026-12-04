@@ -50,7 +50,7 @@ export class AsyncWriteQueue {
       this.activeCount++;
       Promise.resolve()
         .then(() => handler(item))
-        .catch((err) => this.onError(err))
+        .catch((err) => this.reportError(err))
         .finally(() => {
           this.activeCount--;
           if (this.queue.length > 0) {
@@ -64,6 +64,15 @@ export class AsyncWriteQueue {
     if (this.queue.length === 0 && this.activeCount === 0) {
       this.processing = false;
       this.notifyDrain();
+    }
+  }
+
+  /** Passes a handler error to onError; an onError that throws is logged, never left unhandled. */
+  private reportError(err: unknown): void {
+    try {
+      this.onError(err);
+    } catch (onErrorFailure) {
+      console.error('hyperlog: AsyncWriteQueue onError callback threw:', onErrorFailure);
     }
   }
 

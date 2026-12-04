@@ -122,7 +122,13 @@ export function fastifyLogger(options: FastifyLoggerOptions = {}) {
       }
 
       if (customProps) {
-        Object.assign(responseData, customProps(request, reply));
+        // Nobody awaits this hook: a failing customProps is reported and the
+        // request is still logged, without the custom properties.
+        try {
+          Object.assign(responseData, customProps(request, reply));
+        } catch (err) {
+          console.error('hyperlog: customProps callback threw:', err);
+        }
       }
 
       const level = reply.statusCode >= 500 ? 'error' : reply.statusCode >= 400 ? 'warn' : 'info';
