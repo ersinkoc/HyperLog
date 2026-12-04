@@ -581,6 +581,42 @@ describe('metrics', () => {
     spy.mockRestore();
   });
 
+  it('a rejecting async onReport is logged, not left as an unhandled rejection', async () => {
+    const unhandled: unknown[] = [];
+    const probe = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', probe);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const failure = new Error('report failed');
+      let reported!: () => void;
+      const called = new Promise<void>((resolve) => {
+        reported = resolve;
+      });
+      const logger = new Logger({
+        metrics: {
+          enabled: true,
+          interval: 5,
+          // eslint-disable-next-line @typescript-eslint/no-misused-promises -- an async callback is what this test covers
+          onReport: async () => {
+            reported();
+            throw failure;
+          },
+        },
+        transports: [],
+      });
+      await called;
+      await logger.close();
+      await new Promise((r) => setTimeout(r, 10));
+      expect(spy).toHaveBeenCalledWith('hyperlog: metrics onReport callback threw:', failure);
+      expect(unhandled).toEqual([]);
+    } finally {
+      spy.mockRestore();
+      process.off('unhandledRejection', probe);
+    }
+  });
+
   it('recordLog is O(1): 200k logs within the same second stay fast', () => {
     const m = new MetricsAggregator();
     const start = Date.now();

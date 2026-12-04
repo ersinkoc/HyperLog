@@ -140,11 +140,18 @@ export class Logger {
       this.shared.metricsAggregator = aggregator;
       const onReport = metrics.onReport;
       if (onReport) {
+        const reportError = (err: unknown): void => {
+          console.error('hyperlog: metrics onReport callback threw:', err);
+        };
         this.shared.metricsInterval = setInterval(() => {
           try {
-            onReport(aggregator.getSnapshot());
+            const result: unknown = onReport(aggregator.getSnapshot());
+            // An async callback's rejection is reported like a synchronous throw
+            if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+              (result as PromiseLike<unknown>).then(undefined, reportError);
+            }
           } catch (err) {
-            console.error('hyperlog: metrics onReport callback threw:', err);
+            reportError(err);
           }
         }, metrics.interval ?? 60000);
         this.shared.metricsInterval.unref();

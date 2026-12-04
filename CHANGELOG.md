@@ -4,6 +4,13 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `metrics.onReport` errors were caught only when the callback threw synchronously; an async
+  callback (for example one that sends the snapshot to a server) that rejected escaped as an
+  unhandled promise rejection, which stops the process on Node 15 and later. The rejection is
+  now logged like a thrown error.
+
 ## [1.3.3] - 2026-12-04
 
 ### Changed
