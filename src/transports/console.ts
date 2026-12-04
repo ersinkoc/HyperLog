@@ -1,6 +1,7 @@
 import { type Transport, type LogEntry, type LogLevel } from '../core/types';
 import { JSONFormatter } from '../formatters/json';
 import { PrettyFormatter } from '../formatters/pretty';
+import { definedOnly } from '../utils/defined';
 
 export interface ConsoleTransportOptions {
   level?: LogLevel;
@@ -22,7 +23,7 @@ export class ConsoleTransport implements Transport {
       pretty: false,
       colors: true,
       timestamp: 'ISO8601',
-      ...options,
+      ...definedOnly(options),
     };
     this.level = options.level;
     this.stream = options.stream || process.stdout;

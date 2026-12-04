@@ -3,6 +3,7 @@ import { hostname } from 'os';
 import { type Transport, type LogEntry, type LogLevel } from '../core/types';
 import { safeStringify } from '../utils/safe-stringify';
 import { escapeControlChars } from '../utils/sanitize';
+import { definedOnly } from '../utils/defined';
 
 export interface SyslogTransportOptions {
   level?: LogLevel;
@@ -70,7 +71,7 @@ export class SyslogTransport implements Transport {
       facility: SYSLOG_FACILITY.LOCAL0,
       tag: 'hyperlog',
       rfc3164: true,
-      ...options,
+      ...definedOnly(options),
     };
 
     this.hostname = hostname();

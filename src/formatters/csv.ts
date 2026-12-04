@@ -1,5 +1,6 @@
 import type { Formatter, LogEntry } from '../core/types';
 import { safeStringify } from '../utils/safe-stringify';
+import { definedOnly } from '../utils/defined';
 
 export interface CSVFormatterOptions {
   fields?: string[];
@@ -16,7 +17,7 @@ export class CSVFormatter implements Formatter {
       fields: ['time', 'level', 'name', 'hostname', 'pid', 'msg'],
       delimiter: ',',
       includeHeader: true,
-      ...options,
+      ...definedOnly(options),
     };
   }
 

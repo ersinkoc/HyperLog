@@ -1,6 +1,7 @@
 import type { Formatter, LogEntry, LogLevel } from '../core/types';
 import { safeStringify } from '../utils/safe-stringify';
 import { escapeControlChars } from '../utils/sanitize';
+import { definedOnly } from '../utils/defined';
 
 export interface PrettyFormatterOptions {
   colors?: boolean;
@@ -16,7 +17,7 @@ export class PrettyFormatter implements Formatter {
     this.options = {
       colors: true,
       timestamp: 'ISO8601',
-      ...options,
+      ...definedOnly(options),
     };
 
     this.colors = {

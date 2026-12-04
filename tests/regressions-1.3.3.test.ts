@@ -7,7 +7,15 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CSVFormatter, HTTPTransport, Logger, LogfmtFormatter, SyslogTransport } from '../src';
+import {
+  ConsoleTransport,
+  CSVFormatter,
+  HTTPTransport,
+  Logger,
+  LogfmtFormatter,
+  PrettyFormatter,
+  SyslogTransport,
+} from '../src';
 import { runCli } from '../src/cli/cli';
 
 describe('a non-Error `err` (thrown string or number)', () => {
@@ -136,5 +144,51 @@ describe('hyperlog extract date-only bounds', () => {
       '2024-01-31T00:00:00.000Z',
       '2024-01-31T12:00:00.000Z',
     ]);
+  });
+});
+
+describe('formatter and transport options passed as undefined keep their defaults', () => {
+  const entry = { level: 'info', time: 0, msg: 'hi', pid: 1, hostname: 'h' } as never;
+
+  it('CSVFormatter: fields / includeHeader undefined', () => {
+    expect(new CSVFormatter({ fields: undefined, includeHeader: undefined }).format(entry)).toBe(
+      'time,level,name,hostname,pid,msg\n0,info,,h,1,hi'
+    );
+  });
+
+  it('PrettyFormatter and ConsoleTransport: timestamp / colors undefined', () => {
+    const expected = new PrettyFormatter().format(entry);
+    expect(expected).toContain('1970-01-01T00:00:00.000Z');
+    expect(new PrettyFormatter({ timestamp: undefined, colors: undefined }).format(entry)).toBe(
+      expected
+    );
+    let out = '';
+    const stream = { write: (s: string) => ((out += s), true) } as unknown as NodeJS.WriteStream;
+    new ConsoleTransport({ pretty: true, stream, timestamp: undefined, colors: undefined }).write(
+      entry
+    );
+    expect(out).toBe(expected + '\n');
+  });
+
+  it('SyslogTransport: host / port / tag / rfc3164 undefined send RFC 3164 to localhost:514', async () => {
+    const transport = new SyslogTransport({
+      host: undefined,
+      port: undefined,
+      tag: undefined,
+      rfc3164: undefined,
+    });
+    const sent: { msg: string; port: unknown; host: unknown }[] = [];
+    type Send = (buffer: Buffer, port: unknown, host: unknown) => void;
+    const socket = (transport as unknown as { socket: { send: Send } }).socket;
+    socket.send = (buffer, port, host) => {
+      sent.push({ msg: buffer.toString(), port, host });
+    };
+    transport.write(entry);
+    await transport.close();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ port: 514, host: 'localhost' });
+    expect(sent[0]?.msg).toMatch(
+      /^<\d+>[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d \S+ hyperlog\[1\]: hi$/
+    );
   });
 });

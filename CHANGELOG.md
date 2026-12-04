@@ -13,6 +13,12 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ### Fixed
 
+- `CSVFormatter`, `PrettyFormatter`, `ConsoleTransport` and `SyslogTransport`: an option passed
+  as `undefined` (forwarded unset) replaced its default. `new CSVFormatter({ fields: undefined })`
+  threw on the first entry and `includeHeader: undefined` dropped the header; `timestamp` /
+  `colors: undefined` removed the timestamp and colors from pretty output; `SyslogTransport` with
+  `port` / `host` / `tag` / `rfc3164: undefined` sent to an undefined port, tagged messages
+  `undefined` and switched to RFC 5424. `undefined` options now keep their defaults.
 - A non-Error `err` value, such as a thrown string (`logger.error({ err: 'connection refused' })`),
   made `LogfmtFormatter` and `SyslogTransport` with `rfc3164: false` throw, so the entry was
   lost and `hyperlog convert --to logfmt` stopped with an error. RFC 3164 syslog messages
