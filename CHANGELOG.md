@@ -4,6 +4,8 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-04
+
 ### Fixed
 
 - `metrics.onReport` errors were caught only when the callback threw synchronously; an async
