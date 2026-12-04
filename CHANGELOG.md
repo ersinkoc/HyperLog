@@ -4,6 +4,8 @@ All notable changes to @oxog/hyperlog will be documented in this file.
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-04
+
 ### Changed
 
 - `hyperlog extract --to 2024-01-31` (a date without a time part) now includes the whole of
